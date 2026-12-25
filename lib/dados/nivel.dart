@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 /// Nível único do app, calculado pelos pontos de todas as contas.
@@ -37,7 +39,42 @@ class Nivel {
   /// Pontos já feitos dentro do nível atual.
   final int pontosNoNivel;
 
+  Rank get rank => Rank.doNivel(numero);
+
   int get custo => custoDoNivel(numero);
   int get faltam => custo - pontosNoNivel;
   double get progresso => pontosNoNivel / custo;
+}
+
+/// Título de quem está no nível. Muda a cada [niveis] níveis, até a [lenda].
+enum Rank {
+  filhote('Filhote'),
+  farejador('Farejador'),
+  explorador('Explorador'),
+  rastreador('Rastreador'),
+  detetive('Detetive'),
+  veterano('Veterano'),
+  mestre('Mestre'),
+  lenda('Lenda');
+
+  const Rank(this.nome);
+
+  factory Rank.doNivel(int nivel) =>
+      values[min(nivel ~/ niveis, values.length - 1)];
+
+  static const niveis = 20;
+
+  final String nome;
+
+  /// O primeiro nível deste rank.
+  int get comeco => max(1, index * niveis);
+
+  /// Nulo na [lenda], que não acaba.
+  Rank? get proximo => this == lenda ? null : values[index + 1];
+
+  /// "20 a 39".
+  String get faixa => switch (proximo) {
+    final proximo? => '$comeco a ${proximo.comeco - 1}',
+    null => '$comeco ou mais',
+  };
 }

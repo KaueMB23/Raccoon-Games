@@ -2,11 +2,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/emblema.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
 import '../componentes/ligar_steam.dart';
 import '../componentes/mascote.dart';
 import '../componentes/proxima_cacada.dart';
+import '../componentes/rank.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
@@ -103,10 +105,7 @@ class _TopoDoNivel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Raccoon Games',
-                  style: Textos.secao.copyWith(fontWeight: FontWeight.w800),
-                ),
+                const Emblema(),
                 const SizedBox(height: 14),
                 _NumeroEMascote(nivel),
                 const SizedBox(height: 12),
@@ -165,16 +164,24 @@ class _NumeroEMascote extends StatelessWidget {
                   Positioned(
                     left: 0,
                     top: 0,
-                    child: MergeSemantics(
+                    child: Semantics(
+                      label: 'Nível ${nivel.numero}, rank ${nivel.rank.nome}',
+                      excludeSemantics: true,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Nível',
-                            style: Textos.secao.copyWith(
-                              fontSize: 22,
-                              height: 1,
-                            ),
+                          Row(
+                            spacing: 8,
+                            children: [
+                              Text(
+                                'Nível',
+                                style: Textos.secao.copyWith(
+                                  fontSize: 22,
+                                  height: 1,
+                                ),
+                              ),
+                              SeloDoRank(nivel.rank),
+                            ],
                           ),
                           // Com três dígitos, encolhe para não sumir atrás
                           // do guaxinim.

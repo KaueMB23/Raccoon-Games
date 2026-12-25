@@ -38,6 +38,16 @@ void main() {
     expect(find.text('Conquistas recentes'), findsOneWidget);
   });
 
+  testWidgets('o rank aparece no Início e em Meu nível', (tester) async {
+    await abrirApp(tester);
+    expect(find.text('Farejador'), findsOneWidget);
+    expect(find.bySemanticsLabel('Raccoon Games'), findsOneWidget);
+    await tester.tap(find.text('Ver meu nível'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rank Farejador'), findsOneWidget);
+    expect(find.textContaining('No 40 você vira Explorador'), findsOneWidget);
+  });
+
   testWidgets('a próxima caçada diz o que muda no nível', (tester) async {
     await abrirApp(tester);
     expect(find.text('Vale 235 dos 338 pontos até o nível 28'), findsOneWidget);

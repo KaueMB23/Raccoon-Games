@@ -38,6 +38,33 @@ void main() {
     });
   });
 
+  test('o rank muda a cada 20 níveis e para na Lenda', () {
+    for (final (nivel, rank) in [
+      (1, Rank.filhote),
+      (19, Rank.filhote),
+      (20, Rank.farejador),
+      (59, Rank.explorador),
+      (139, Rank.mestre),
+      (140, Rank.lenda),
+      (500, Rank.lenda),
+    ]) {
+      expect(Rank.doNivel(nivel), rank, reason: 'nível $nivel');
+    }
+    expect(
+      [for (final rank in Rank.values) rank.faixa],
+      [
+        '1 a 19',
+        '20 a 39',
+        '40 a 59',
+        '60 a 79',
+        '80 a 99',
+        '100 a 119',
+        '120 a 139',
+        '140 ou mais',
+      ],
+    );
+  });
+
   test('a mesma conquista em duas plataformas conta uma vez só', () async {
     final jogo = (await RepositorioExemplo().carregar()).jogos.first;
     final [steam, xbox] = jogo.minhasEdicoes.toList();
