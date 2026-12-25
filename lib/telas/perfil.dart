@@ -77,8 +77,9 @@ class TelaPerfil extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Versão ${Atualizador.of(context).versao}, de teste: os avisos '
-                'ainda não são enviados. Jogos adicionados à mão e reviews '
-                'somem ao fechar o app.',
+                'ainda não são enviados. Jogos adicionados à mão e suas '
+                'reviews ficam só neste celular: ninguém mais vê, e somem se '
+                'você desinstalar o app.',
                 style: Textos.pequeno,
               ),
             ],

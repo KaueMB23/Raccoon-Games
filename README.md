@@ -8,8 +8,8 @@ A conta Steam é ligada de verdade: jogos, conquistas, lista de desejos e nível
 vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adicionados
 à mão e não dão pontos de nível.
 
-> **Versão de teste.** Jogos adicionados à mão e reviews somem ao fechar o app, e
-> os avisos ainda não são enviados.
+> **Versão de teste.** Jogos adicionados à mão e reviews ficam guardados só no
+> celular da pessoa, e os avisos ainda não são enviados.
 
 ## Baixar
 
