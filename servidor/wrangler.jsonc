@@ -3,8 +3,12 @@
   "name": "raccoon-games",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  // Guarda os erros na aba Observability do painel.
-  "observability": { "enabled": true },
+  // Sem endereço público para cada branch enviada: ele rodaria com os segredos
+  // de produção um código que ninguém aprovou ainda.
+  "preview_urls": false,
+  // Guarda os erros na aba Observability do painel. O registro automático de cada
+  // pedido fica desligado, porque leva o IP e a conta Steam da pessoa.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // Faltam aqui, de propósito, os dois segredos: ver README.md.
   "ratelimits": [
     {
@@ -13,7 +17,7 @@
       "simple": { "limit": 30, "period": 60 }
     }
   ],
-  // O banco de dados: src/pessoas.ts. Tirar isto daqui apaga tudo o que ele tem.
+  // O banco de dados: src/pessoas.ts. Não tirar nem renomear, senão os dados se perdem.
   "durable_objects": {
     "bindings": [{ "name": "PESSOAS", "class_name": "Pessoas" }]
   },

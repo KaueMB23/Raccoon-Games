@@ -90,6 +90,7 @@ test('código não vale sem o segredo do app, vencido, adulterado ou no lugar da
   assert.equal((await abrir({ codigo, segredo: 'outro' })).status, 401);
   assert.equal((await abrir({ codigo })).status, 401);
   assert.equal((await abrir(null)).status, 401);
+  assert.equal((await abrir('texto')).status, 401);
 
   const vencido = await assinar(SEGREDO, 'codigo', dados, -1);
   assert.equal((await abrir({ codigo: vencido, segredo: segredoDoApp })).status, 401);
@@ -98,6 +99,19 @@ test('código não vale sem o segredo do app, vencido, adulterado ou no lugar da
 
   const r = await chamar('/biblioteca', { headers: { Authorization: `Bearer ${codigo}` } });
   assert.equal(r.status, 401);
+});
+
+test('pedido grande demais é recusado sem ler tudo', async () => {
+  let lidos = 0;
+  const infinito = new ReadableStream({
+    pull(controle) {
+      lidos++;
+      controle.enqueue(new Uint8Array(1000).fill(32));
+    },
+  });
+  const r = await chamar('/steam/sessao', { method: 'POST', body: infinito, duplex: 'half' } as RequestInit);
+  assert.equal(r.status, 413);
+  assert.ok(lidos < 100);
 });
 
 test('sem os segredos, o servidor não atende ninguém e diz qual falta', async () => {

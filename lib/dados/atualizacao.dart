@@ -35,7 +35,7 @@ class VersaoPublicada {
   final String sha256;
 }
 
-/// Procura uma versão nova do app, baixa e abre a instalação do Android.
+/// Procura uma versão nova do app, baixa e pede ao Android para instalar.
 class Atualizador extends ChangeNotifier {
   Atualizador({
     required this.versao,
@@ -67,7 +67,7 @@ class Atualizador extends ChangeNotifier {
   /// A versão que dá para instalar. Nula se esta já é a mais nova.
   VersaoPublicada? get nova => _nova;
 
-  /// Quanto já chegou, de 0 a 1. Nulo se não está baixando.
+  /// Quanto já chegou, de 0 a 1. Em 1, está instalando. Nulo se está parado.
   double? get baixado => _baixado;
 
   /// Vê se saiu versão nova. Se não der, fica para a próxima vez, sem
@@ -93,8 +93,9 @@ class Atualizador extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Baixa a versão nova e abre a instalação. Se a pessoa desistir na tela do
-  /// Android, a próxima vez aproveita o que já foi baixado.
+  /// Baixa a versão nova e a instala. Do Android 12 em diante, o app costuma
+  /// fechar aqui, já trocado. Nos outros casos abre a tela do Android, e se a
+  /// pessoa desistir a próxima vez aproveita o que já foi baixado.
   Future<void> atualizar() async {
     final nova = _nova;
     if (nova == null || _baixado != null) return;
@@ -112,6 +113,7 @@ class Atualizador extends ChangeNotifier {
           );
         }
       }
+      _andou(1);
       await _instalar(apk.path);
     } on ErroDeDados {
       rethrow;
@@ -121,7 +123,7 @@ class Atualizador extends ChangeNotifier {
         'celular.',
       );
     } on PlatformException {
-      throw const ErroDeDados('O Android não abriu a instalação.');
+      throw const ErroDeDados('O Android não instalou a versão nova.');
     } on Exception {
       throw const ErroDeDados(
         'Não deu para baixar a versão nova. Confira a internet e tente de '

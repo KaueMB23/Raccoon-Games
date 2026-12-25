@@ -1,8 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Para o app instalar a própria atualização. A Play Store não aceita isso:
-         tirar antes de publicar lá. -->
+    <!-- Para o app instalar a própria atualização, no Android 12 ou mais novo sem a
+         tela de confirmação. A Play Store não aceita isso: tirar as duas antes de
+         publicar lá. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <!-- Sem cópia de segurança: a sessão da Steam só abre no celular em que foi
          guardada. -->
     <application

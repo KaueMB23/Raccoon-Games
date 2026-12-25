@@ -15,8 +15,11 @@ import { Steam } from './steam.ts';
 
 export { Pessoas } from './pessoas.ts';
 
-/** O maior corpo que um pedido pode ter. Dá para guardar milhares de reviews. */
-const LETRAS_DO_CORPO = 1_000_000;
+/** Em letras. O pedido do login, o maior depois da cópia, não passa de 500. */
+const LIMITE_DO_CORPO = 10_000;
+
+/** A cópia do que a pessoa fez no app. Dá para guardar milhares de reviews. */
+const LIMITE_DA_COPIA = 1_000_000;
 
 const LETRAS_DA_BUSCA = 2;
 
@@ -54,9 +57,7 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
     case 'GET /steam/volta':
       return ir(await voltarParaOApp(url, ambiente.SEGREDO_DA_SESSAO));
     case 'POST /steam/sessao':
-      return json(
-        await abrirSessao(await pedido.json<object>().catch(() => null), ambiente.SEGREDO_DA_SESSAO),
-      );
+      return json(await abrirSessao(await lerCorpo(pedido), ambiente.SEGREDO_DA_SESSAO));
   }
 
   const [, area = '', id = '', dentro = ''] =
@@ -69,7 +70,7 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
       conta,
       id,
       busca: url.searchParams,
-      corpo: () => lerCorpo(pedido),
+      corpo: (limite) => lerCorpo(pedido, limite),
       steam: new Steam(ambiente.CHAVE_STEAM),
       pessoas: ambiente.PESSOAS.getByName('todas'),
     }),
@@ -81,7 +82,7 @@ interface PedidoDaConta {
   /** O jogo ou a pessoa do endereço. Vazio nos que não têm. */
   id: string;
   busca: URLSearchParams;
-  corpo: () => Promise<Record<string, unknown>>;
+  corpo: (limite?: number) => Promise<Record<string, unknown> | null>;
   steam: Steam;
   pessoas: DurableObjectStub<Pessoas>;
 }
@@ -131,7 +132,7 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     };
   },
   'PUT /perfil': async ({ conta, corpo, pessoas }) => {
-    const { publico } = await corpo();
+    const publico = (await corpo())?.publico;
     if (typeof publico !== 'boolean') throw pedidoInvalido('Diga se o perfil é público.');
     return (await pessoas.publicar(conta, publico)) ? { publico } : falhar(semPerfil);
   },
@@ -139,28 +140,40 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
   'GET /guardado': async ({ conta, pessoas }) => ({
     dados: JSON.parse((await pessoas.guardado(conta)) ?? 'null'),
   }),
-  'PUT /guardado': async ({ conta, corpo, pessoas }) =>
-    (await pessoas.guardar(conta, JSON.stringify(await corpo()))) ? {} : falhar(semPerfil),
+  'PUT /guardado': async ({ conta, corpo, pessoas }) => {
+    const dados = await corpo(LIMITE_DA_COPIA);
+    if (!dados) throw pedidoInvalido('Não deu para ler o que o app mandou.');
+    return (await pessoas.guardar(conta, JSON.stringify(dados))) ? {} : falhar(semPerfil);
+  },
 };
 
 const falhar = (erro: () => ErroDoApp): never => {
   throw erro();
 };
 
-async function lerCorpo(pedido: Request): Promise<Record<string, unknown>> {
-  const recusar = () => pedidoInvalido('Não deu para ler o que o app mandou.');
-  // O Content-Length evita ler à toa, mas quem pede pode mentir ou não mandar.
-  if (Number(pedido.headers.get('Content-Length')) > LETRAS_DO_CORPO * 4) throw recusar();
-  const texto = await pedido.text();
-  if (texto.length > LETRAS_DO_CORPO) throw recusar();
-  let corpo: unknown;
-  try {
-    corpo = JSON.parse(texto);
-  } catch {
-    throw recusar();
+/**
+ * O objeto JSON que o app mandou, ou nulo se não for um. Para de ler no `limite`,
+ * para um pedido gigante não ocupar a memória do servidor.
+ */
+async function lerCorpo(
+  pedido: Request,
+  limite = LIMITE_DO_CORPO,
+): Promise<Record<string, unknown> | null> {
+  const leitor = pedido.body?.pipeThrough(new TextDecoderStream()).getReader();
+  let texto = '';
+  for (let parte = await leitor?.read(); parte && !parte.done; parte = await leitor?.read()) {
+    texto += parte.value;
+    if (texto.length > limite) {
+      await leitor?.cancel();
+      throw new ErroDoApp(413, 'pedido_grande', 'O pedido passou do tamanho permitido.');
+    }
   }
-  if (typeof corpo !== 'object' || !corpo || Array.isArray(corpo)) throw recusar();
-  return corpo as Record<string, unknown>;
+  try {
+    const dados: unknown = JSON.parse(texto);
+    return typeof dados === 'object' ? (dados as Record<string, unknown> | null) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Diz qual segredo falta, sem mostrar valor nenhum, para dar para corrigir. */
