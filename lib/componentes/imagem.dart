@@ -3,8 +3,6 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../dados/modelos.dart';
-
 /// Guarda no celular as imagens da internet, para não baixar as capas a cada
 /// abertura do app. O padrão do pacote é pouco para uma biblioteca grande.
 final _guardadas = CacheManager(
@@ -51,11 +49,11 @@ class Imagem extends StatelessWidget {
         );
 }
 
-/// Foto da conta ou, sem ela, o guaxinim.
+/// A foto da conta em [endereco] ou, sem ela, o guaxinim.
 class FotoDoPerfil extends StatelessWidget {
-  const FotoDoPerfil(this.perfil, {super.key});
+  const FotoDoPerfil(this.endereco, {super.key});
 
-  final Perfil perfil;
+  final String? endereco;
 
   @override
   Widget build(BuildContext context) {
@@ -64,8 +62,8 @@ class FotoDoPerfil extends StatelessWidget {
       fit: BoxFit.cover,
       excludeFromSemantics: true,
     );
-    return switch (perfil.foto) {
-      final foto? => Imagem(foto, reserva: guaxinim),
+    return switch (endereco) {
+      final endereco? => Imagem(endereco, reserva: guaxinim),
       null => guaxinim,
     };
   }

@@ -2,20 +2,27 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'formatos.dart';
+import 'amizades.dart';
+import 'feitos.dart';
 import 'gaveta.dart';
+import 'jogos_a_mao.dart';
 import 'modelos.dart';
 import 'nivel.dart';
 import 'repositorio.dart';
 
 /// Dados carregados mais o que a pessoa muda usando o app.
 class EstadoDoApp extends ChangeNotifier {
-  EstadoDoApp(this._repositorio, {this._gaveta});
+  EstadoDoApp(this._repositorio, {this._gaveta}) {
+    amizades.addListener(notifyListeners);
+  }
 
   final Repositorio _repositorio;
 
   /// Sem ela, o que a pessoa faz no app some ao fechar.
   final Gaveta? _gaveta;
+
+  /// As outras pessoas. Quando elas mudam, as telas também se redesenham.
+  late final amizades = Amizades(_repositorio);
 
   Biblioteca _biblioteca = Biblioteca.vazia;
   Nivel _nivel = Nivel.dosPontos(0);
@@ -34,6 +41,15 @@ class EstadoDoApp extends ChangeNotifier {
 
   /// Muda a cada leitura, para ignorar a resposta de uma que ficou para trás.
   int _leitura = 0;
+
+  Copia _copia = Copia.nunca;
+  bool _copiando = false;
+
+  /// Muda a cada coisa que a pessoa faz no app.
+  int _mudancas = 0;
+
+  /// Muda ao sair da conta.
+  int _saidas = 0;
 
   bool _avisarPromocao = true;
   bool _avisarNivel = true;
@@ -60,13 +76,17 @@ class EstadoDoApp extends ChangeNotifier {
   /// Por que a última leitura não deu certo.
   ErroDeDados? get erro => _erro;
 
+  /// O que a pessoa fez no app já está todo guardado na conta dela.
+  bool get copiaEmDia => _copia == Copia.emDia;
+
   /// Traz de volta o que a pessoa fez no app. Depois vê se há uma conta ligada
   /// e, se houver, começa a ler os dados sem esperar que eles cheguem.
   Future<void> abrir() async {
     if (_gaveta case final gaveta?) {
-      final (jogos, reviews) = await gaveta.abrir();
-      _jogos.addAll(jogos);
-      _reviews.addAll(reviews);
+      final (feitos, copia) = await gaveta.abrir();
+      _jogos.addAll(feitos.jogos);
+      _reviews.addAll(feitos.reviews);
+      _copia = copia;
     }
     if (await _repositorio.temConta()) unawaited(atualizar());
   }
@@ -89,21 +109,23 @@ class EstadoDoApp extends ChangeNotifier {
       _erro = erro;
     }
     notifyListeners();
+    // O servidor só conhece a pessoa depois que a biblioteca dela é lida.
+    if (_erro == null) await (amizades.atualizar(), _copiar()).wait;
   }
 
-  /// Troca os dados das contas sem perder o que a pessoa fez neste app.
-  void _receber(Biblioteca biblioteca) {
-    final antigos = [..._jogos];
-    final minhas = _reviews.where((r) => r.minha).toList();
+  /// Troca os dados das contas. O que a pessoa fez no app continua, ou dá lugar
+  /// a [feitos].
+  void _receber(Biblioteca biblioteca, [Feitos? feitos]) {
+    final Feitos(:jogos, reviews: minhas) = feitos ?? _feitos;
     _biblioteca = biblioteca;
     _nivel = Nivel.dosPontos(biblioteca.perfil.pontos);
     _detalhados.clear();
     _jogos
       ..clear()
       ..addAll(biblioteca.jogos.map(_comOQueJaSeSabe));
-    for (final antigo in antigos.reversed) {
-      for (final edicao in antigo.edicoes.where((e) => e.aMao)) {
-        _porAMao(antigo.nome, edicao.plataforma, id: antigo.id);
+    for (final jogo in jogos.reversed) {
+      for (final edicao in jogo.edicoes.where((e) => e.aMao)) {
+        juntarAMao(_jogos, jogo.nome, edicao.plataforma, id: jogo.id);
       }
     }
     _reviews
@@ -135,32 +157,98 @@ class EstadoDoApp extends ChangeNotifier {
     return true;
   }
 
-  /// Põe na gaveta os jogos adicionados à mão e as reviews da pessoa.
+  /// O que a pessoa fez no app, do jeito que está agora.
+  Feitos get _feitos => Feitos(
+    jogos: [
+      for (final jogo in _jogos)
+        if (jogo.edicoes.any((e) => e.aMao)) jogo,
+    ],
+    reviews: [
+      for (final review in _reviews)
+        if (review.minha) review,
+    ],
+  );
+
+  /// Guarda uma mudança da pessoa no celular e depois na conta dela.
   void _guardar() {
-    final guardando = _gaveta?.guardar(
-      [
-        for (final jogo in _jogos)
-          if (jogo.edicoes.any((e) => e.aMao)) jogo,
-      ],
-      [
-        for (final review in _reviews)
-          if (review.minha) review,
-      ],
-    );
+    _mudancas++;
+    if (_copia == Copia.emDia) _copia = Copia.pendente;
+    _porNaGaveta();
+    unawaited(_copiar());
+  }
+
+  void _porNaGaveta() {
+    final guardando = _gaveta?.guardar(_feitos, _copia);
     if (guardando != null) unawaited(guardando);
   }
 
-  /// Desliga a conta e apaga do app tudo o que veio dela. O que a pessoa fez no
-  /// app não é da conta, então continua.
+  /// Deixa iguais este celular e a cópia da conta. Vale o que está aqui se
+  /// houver mudança por enviar. Senão, vale o que está na conta, que pode ter
+  /// vindo de outro celular.
+  Future<void> _copiar() async {
+    if (!_carregou || _copiando) return;
+    _copiando = true;
+    final saidas = _saidas;
+    try {
+      if (_copia != Copia.pendente) {
+        final daConta = await _repositorio.lerFeitos();
+        if (saidas != _saidas) return;
+        _juntar(daConta);
+      }
+      while (_copia == Copia.pendente) {
+        final mudancas = _mudancas;
+        await _repositorio.guardarFeitos(_feitos);
+        if (saidas != _saidas) return;
+        // A pessoa pode ter mudado mais alguma coisa enquanto isto ia.
+        if (mudancas == _mudancas) _copia = Copia.emDia;
+      }
+      _porNaGaveta();
+    } on ErroDeDados {
+      // Continua guardado aqui, e a próxima atualização tenta de novo.
+    } finally {
+      _copiando = false;
+      if (saidas == _saidas) {
+        notifyListeners();
+      } else {
+        // A pessoa trocou de conta no meio: começa de novo com a nova.
+        unawaited(_copiar());
+      }
+    }
+  }
+
+  /// Recebe a cópia da conta, nula se nunca houve uma.
+  void _juntar(Feitos? daConta) {
+    final daqui = _feitos;
+    // A pessoa mudou algo enquanto a resposta vinha: vale o que está aqui.
+    if (_copia == Copia.pendente) return;
+    if (daConta == null) {
+      _copia = daqui.vazio ? Copia.emDia : Copia.pendente;
+    } else if (_copia == Copia.emDia || daqui.vazio) {
+      _receber(_biblioteca, daConta);
+      _copia = Copia.emDia;
+    } else {
+      _receber(_biblioteca, daqui.comOsDe(daConta));
+      _copia = Copia.pendente;
+    }
+  }
+
+  /// Desliga a conta e apaga do app tudo o que é dela. Só fica o que a pessoa
+  /// fez e ainda não chegou à cópia da conta.
   Future<void> sair() async {
     _leitura++;
+    _saidas++;
     _temConta = false;
     _carregou = false;
     _erro = null;
     _uteis.clear();
     _detalhes.clear();
-    _receber(Biblioteca.vazia);
-    notifyListeners();
+    _receber(
+      Biblioteca.vazia,
+      _copia == Copia.emDia ? const Feitos() : _feitos,
+    );
+    _copia = Copia.nunca;
+    _porNaGaveta();
+    amizades.esquecer();
     await _repositorio.sair();
   }
 
@@ -212,7 +300,8 @@ class EstadoDoApp extends ChangeNotifier {
   /// Põe um jogo na lista sem ligar conta. Devolve falso se a pessoa já tem
   /// esse jogo na mesma plataforma.
   bool adicionarAMao(String nome, Plataforma plataforma) {
-    final adicionou = _porAMao(
+    final adicionou = juntarAMao(
+      _jogos,
       nome.trim(),
       plataforma,
       id: 'a-mao-${DateTime.now().microsecondsSinceEpoch}',
@@ -222,27 +311,6 @@ class EstadoDoApp extends ChangeNotifier {
       notifyListeners();
     }
     return adicionou;
-  }
-
-  /// Junta com o mesmo jogo, se ele já estiver na lista. Procura também pelo
-  /// nome, porque em cada loja o [id] é outro.
-  bool _porAMao(String nome, Plataforma plataforma, {required String id}) {
-    final edicao = Edicao.aMao(plataforma);
-    final i = _jogos.indexWhere(
-      (j) => j.id == id || paraBusca(j.nome) == paraBusca(nome),
-    );
-    if (i < 0) {
-      _jogos.insert(0, Jogo(id: id, nome: nome, edicoes: [edicao]));
-      return true;
-    }
-    final jogo = _jogos[i];
-    if (jogo.estaEm(plataforma)) return false;
-    _jogos[i] = jogo.comEdicoes([
-      for (final e in jogo.edicoes)
-        if (e.plataforma != plataforma) e,
-      edicao,
-    ]);
-    return true;
   }
 
   /// Desfaz [adicionarAMao]. O jogo sai da lista se não sobrar outra edição.

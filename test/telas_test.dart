@@ -131,6 +131,8 @@ void main() {
   testWidgets('adicionar um jogo à mão e tirar da lista', (tester) async {
     await abrirApp(tester);
     await abrirAba(tester, 'Perfil');
+    await tester.ensureVisible(find.text('Adicionar').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Adicionar').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Adicionar'));

@@ -1,12 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../componentes/amizade.dart';
 import '../componentes/blocos.dart';
 import '../componentes/carimbo.dart';
-import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
-import '../componentes/imagem.dart';
 import '../componentes/ligar_steam.dart';
+import '../componentes/topo_do_perfil.dart';
+import '../dados/amizades.dart';
 import '../dados/atualizacao.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
@@ -26,7 +27,12 @@ class TelaPerfil extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        _Topo(estado),
+        TopoDoPerfil(
+          nome: estado.perfil.nome,
+          foto: estado.perfil.foto,
+          nivel: estado.nivel.numero,
+          conquistas: estado.perfil.conquistas,
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             margemDaTela,
@@ -39,6 +45,13 @@ class TelaPerfil extends StatelessWidget {
             children: [
               if (estado.temConta && !estado.esperando) ...[
                 _CasosEncerrados(estado.casosEncerrados.length),
+                const SizedBox(height: 12),
+                _Amigos(estado.amizades),
+                const SizedBox(height: 10),
+                Pilula.larga(
+                  aoTocar: () => context.go(Rotas.adicionarAmigo),
+                  child: const Text('Adicionar amigo'),
+                ),
                 const SizedBox(height: 24),
               ],
               Text('Contas ligadas', style: Textos.secao),
@@ -56,6 +69,25 @@ class TelaPerfil extends StatelessWidget {
                 const Divisoria(),
               ],
               const SizedBox(height: 24),
+              if (estado.amizades.carregou) ...[
+                Text('Quem vê seus jogos', style: Textos.secao),
+                LinhaDeMarcar(
+                  titulo: const Text('Perfil público'),
+                  marcada: estado.amizades.perfilPublico,
+                  aoMudar: (v) => tentar(
+                    context,
+                    () => estado.amizades.mudarPerfilPublico(v),
+                  ),
+                ),
+                Text(
+                  estado.amizades.perfilPublico
+                      ? 'Todo mundo no app vê sua lista de jogos.'
+                      : 'Só seus amigos veem sua lista de jogos. Nome, foto, '
+                            'nível e conquistas aparecem para todos.',
+                  style: Textos.pequeno,
+                ),
+                const SizedBox(height: 24),
+              ],
               Text('Avisos', style: Textos.secao),
               LinhaDeMarcar(
                 titulo: const Text('Promoção na lista de desejos'),
@@ -77,9 +109,8 @@ class TelaPerfil extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Versão ${Atualizador.of(context).versao}, de teste: os avisos '
-                'ainda não são enviados. Jogos adicionados à mão e suas '
-                'reviews ficam só neste celular: ninguém mais vê, e somem se '
-                'você desinstalar o app.',
+                'ainda não são enviados, e ninguém mais vê suas reviews. '
+                '${_ondeFicaGuardado(estado)}',
                 style: Textos.pequeno,
               ),
             ],
@@ -90,77 +121,73 @@ class TelaPerfil extends StatelessWidget {
   }
 }
 
-class _Topo extends StatelessWidget {
-  const _Topo(this.estado);
+/// Onde estão os jogos adicionados à mão e as reviews.
+String _ondeFicaGuardado(EstadoDoApp estado) {
+  if (!estado.temConta) {
+    return 'Suas reviews e os jogos adicionados à mão ficam só neste celular. '
+        'Ligue a Steam para guardar na sua conta.';
+  }
+  return estado.copiaEmDia
+      ? 'Suas reviews e os jogos adicionados à mão estão guardados na sua '
+            'conta: se trocar de celular, é só entrar de novo.'
+      : 'Suas últimas mudanças ainda não foram guardadas na conta. Puxe a tela '
+            'para baixo para tentar de novo.';
+}
 
-  final EstadoDoApp estado;
+/// Quantos amigos a pessoa tem e se alguém espera resposta. Abre a lista.
+class _Amigos extends StatelessWidget {
+  const _Amigos(this.amizades);
+
+  final Amizades amizades;
 
   @override
   Widget build(BuildContext context) {
-    final perfil = estado.perfil;
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(width: 4)),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Ceu(
-              semente: 5,
-              luas: [
-                (
-                  esquerda: null,
-                  direita: 38,
-                  topo: MediaQuery.paddingOf(context).top + 34,
-                  raio: 34,
-                ),
-              ],
+    final amigos = amizades.amigos.length;
+    final pedidos = amizades.pedidosRecebidos.length;
+    return MergeSemantics(
+      child: Cartao(
+        aoTocar: () => context.go(Rotas.amigos),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        child: Row(
+          spacing: 16,
+          children: [
+            SizedBox(
+              width: 48,
+              child: Center(
+                child: Icone(Icones.amigos, tamanho: 34, cor: Cores.lavanda),
+              ),
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              margemDaTela,
-              MediaQuery.paddingOf(context).top + 24,
-              margemDaTela,
-              28,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(switch (amigos) {
+                    _ when !amizades.carregou => 'Amigos',
+                    0 => 'Nenhum amigo ainda',
+                    1 => '1 amigo',
+                    _ => '${milhar(amigos)} amigos',
+                  }, style: Textos.nomeDoJogo),
+                  if (pedidos > 0)
+                    Text(
+                      pedidos == 1
+                          ? '1 pedido de amizade'
+                          : '${milhar(pedidos)} pedidos de amizade',
+                      style: Textos.pequeno.copyWith(color: Cores.dourado),
+                    )
+                  else
+                    Text(
+                      amizades.erro == null
+                          ? 'Ver amigos e pedidos'
+                          : 'Não deu para carregar. Puxe a tela para baixo.',
+                      style: Textos.pequeno,
+                    ),
+                ],
+              ),
             ),
-            child: Row(
-              spacing: 16,
-              children: [
-                Container(
-                  width: 112,
-                  height: 112,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: Cores.lavanda, width: 4),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: FotoDoPerfil(perfil),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(perfil.nome, style: Textos.titulo),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Nível ${estado.nivel.numero}',
-                        style: Textos.corpoForte.copyWith(fontSize: 17),
-                      ),
-                      Text(
-                        '${milhar(perfil.conquistas)} conquistas',
-                        style: Textos.corpo.copyWith(color: Cores.textoSuave),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+            Icone(Icones.avancar, tamanho: 22, cor: Cores.textoSuave),
+          ],
+        ),
       ),
     );
   }
@@ -191,11 +218,7 @@ class _CasosEncerrados extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                Text(switch (quantos) {
-                  0 => 'Nenhum caso encerrado',
-                  1 => '1 caso encerrado',
-                  _ => '${milhar(quantos)} casos encerrados',
-                }, style: Textos.nomeDoJogo),
+                Text(casosEncerrados(quantos), style: Textos.nomeDoJogo),
                 Text(
                   quantos == 0
                       ? 'Faça todas as conquistas de um jogo para ganhar o '

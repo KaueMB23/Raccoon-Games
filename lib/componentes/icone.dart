@@ -12,6 +12,7 @@ enum Icones {
   desejos('heart'),
   reviews('review'),
   perfil('user'),
+  amigos('amigos'),
   voltar('back'),
   avancar('go'),
   fechar('x'),

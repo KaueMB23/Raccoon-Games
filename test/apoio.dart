@@ -21,7 +21,7 @@ Future<void> carregarFontes() async {
 /// de outro [repositorio].
 Future<EstadoDoApp> abrirApp(
   WidgetTester tester, {
-  Repositorio repositorio = const RepositorioExemplo(),
+  Repositorio? repositorio,
   Atualizador? atualizador,
   Gaveta? gaveta,
   bool jaEntrou = true,
@@ -35,7 +35,10 @@ Future<EstadoDoApp> abrirApp(
   tester.platformDispatcher.textScaleFactorTestValue = letra;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final estado = EstadoDoApp(repositorio, gaveta: gaveta);
+  final estado = EstadoDoApp(
+    repositorio ?? RepositorioExemplo(),
+    gaveta: gaveta,
+  );
   await estado.abrir();
   await tester.pumpWidget(
     RaccoonGames(

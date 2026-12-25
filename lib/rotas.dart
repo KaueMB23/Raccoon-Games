@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'dados/estado.dart';
 import 'dados/modelos.dart';
 import 'telas/adicionar_jogo.dart';
+import 'telas/amigos.dart';
 import 'telas/boas_vindas.dart';
 import 'telas/casos_encerrados.dart';
 import 'telas/desejos.dart';
@@ -16,6 +17,7 @@ import 'telas/jogos.dart';
 import 'telas/meu_nivel.dart';
 import 'telas/moldura_das_abas.dart';
 import 'telas/perfil.dart';
+import 'telas/pessoa.dart';
 import 'telas/reviews.dart';
 
 abstract final class Rotas {
@@ -27,6 +29,12 @@ abstract final class Rotas {
   static const reviews = '/reviews';
   static const perfil = '/perfil';
   static const casos = '/perfil/casos';
+  static const amigos = '/perfil/amigos';
+
+  /// A tela dos amigos com o teclado já aberto para buscar.
+  static const adicionarAmigo = '$amigos?buscar=1';
+
+  static String pessoa(String id) => '$amigos/$id';
 
   static String jogo(String id) => '/jogos/jogo/$id';
 
@@ -150,6 +158,19 @@ GoRouter criarRotas({
                     path: 'casos',
                     builder: (_, _) => const TelaCasosEncerrados(),
                     routes: [_rotaDoJogo(seNaoExistir: Rotas.casos)],
+                  ),
+                  GoRoute(
+                    path: 'amigos',
+                    builder: (_, rota) => TelaAmigos(
+                      buscarJa: rota.uri.queryParameters.containsKey('buscar'),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        builder: (_, rota) =>
+                            TelaPessoa(id: rota.pathParameters['id']!),
+                      ),
+                    ],
                   ),
                 ],
               ),

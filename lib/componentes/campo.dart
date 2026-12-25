@@ -11,6 +11,8 @@ class Campo extends StatelessWidget {
     required this.dica,
     this.controlador,
     this.aoDigitar,
+    this.aoEnviar,
+    this.foco = false,
     this.icone,
     this.linhas = 1,
     this.acao,
@@ -19,6 +21,12 @@ class Campo extends StatelessWidget {
   final String dica;
   final TextEditingController? controlador;
   final ValueChanged<String>? aoDigitar;
+
+  /// A pessoa tocou no botão do teclado.
+  final ValueChanged<String>? aoEnviar;
+
+  /// Abre o teclado assim que a tela aparece.
+  final bool foco;
   final Icones? icone;
 
   /// Altura mínima em linhas. Acima de uma, o campo cresce com o texto.
@@ -34,6 +42,8 @@ class Campo extends StatelessWidget {
     return TextField(
       controller: controlador,
       onChanged: aoDigitar,
+      onSubmitted: aoEnviar,
+      autofocus: foco,
       minLines: linhas,
       maxLines: linhas == 1 ? 1 : linhas * 2,
       textInputAction: acao,

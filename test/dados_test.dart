@@ -39,7 +39,7 @@ void main() {
   });
 
   test('a mesma conquista em duas plataformas conta uma vez só', () async {
-    final jogo = (await const RepositorioExemplo().carregar()).jogos.first;
+    final jogo = (await RepositorioExemplo().carregar()).jogos.first;
     final [steam, xbox] = jogo.minhasEdicoes.toList();
     Conquista em(Edicao e, String nome) =>
         e.progresso!.conquistas.firstWhere((c) => c.nome == nome);
@@ -50,7 +50,7 @@ void main() {
   });
 
   test('pontos por plataforma e por raridade somam o mesmo total', () async {
-    final perfil = (await const RepositorioExemplo().carregar()).perfil;
+    final perfil = (await RepositorioExemplo().carregar()).perfil;
     final porRaridade = perfil.conquistasPorRaridade.entries.fold(
       0,
       (soma, e) => soma + e.key.pontos * e.value,
@@ -59,7 +59,7 @@ void main() {
   });
 
   test('só contas ligadas dão pontos', () async {
-    final biblioteca = await const RepositorioExemplo().carregar();
+    final biblioteca = await RepositorioExemplo().carregar();
     expect(
       biblioteca.perfil.pontosPorPlataforma.keys,
       everyElement(isIn(Plataforma.comLigacao)),
@@ -74,7 +74,7 @@ void main() {
   group('jogo adicionado à mão', () {
     late EstadoDoApp estado;
     setUp(() async {
-      estado = EstadoDoApp(const RepositorioExemplo());
+      estado = EstadoDoApp(RepositorioExemplo());
       await estado.atualizar();
     });
 
@@ -117,7 +117,7 @@ void main() {
   });
 
   test('publicar de novo o mesmo jogo troca a review antiga', () async {
-    final estado = EstadoDoApp(const RepositorioExemplo());
+    final estado = EstadoDoApp(RepositorioExemplo());
     await estado.atualizar();
     final antes = estado.reviews.length;
     final beco = estado.jogos.first;

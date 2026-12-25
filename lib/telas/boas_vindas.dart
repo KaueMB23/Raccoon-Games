@@ -53,8 +53,11 @@ class TelaBoasVindas extends StatelessWidget {
                     Icone(Icones.cadeado, tamanho: 20, cor: Cores.textoSuave),
                     Expanded(
                       child: Text(
-                        'Você entra na página da própria Steam, e o app não vê sua '
-                        'senha. Ele só lê seus jogos, conquistas e desejos.',
+                        'Você entra na página da própria Steam, e o app não vê '
+                        'sua senha. Ele lê seus jogos, conquistas e desejos, e '
+                        'guarda na sua conta os amigos, as reviews e os jogos '
+                        'que você adicionar. Quem usa o app vê seu nome, foto, '
+                        'nível e conquistas. Seus jogos, só os amigos.',
                         style: Textos.pequeno.copyWith(fontSize: 15),
                       ),
                     ),

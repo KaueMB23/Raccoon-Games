@@ -227,7 +227,7 @@ class _Autor extends StatelessWidget {
           child: review.minha
               ? ClipOval(
                   child: SizedBox.expand(
-                    child: FotoDoPerfil(EstadoDoApp.of(context).perfil),
+                    child: FotoDoPerfil(EstadoDoApp.of(context).perfil.foto),
                   ),
                 )
               : ExcludeSemantics(

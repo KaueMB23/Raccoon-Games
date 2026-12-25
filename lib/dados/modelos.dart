@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'nivel.dart';
+
 enum Plataforma {
   steam('Steam', 'na', temLigacao: true),
   playstation('PlayStation', 'no', temLigacao: false),
@@ -386,6 +388,70 @@ class Perfil {
 
   int get pontos => pontosPorPlataforma.values.fold(0, (a, b) => a + b);
   int get conquistas => conquistasPorRaridade.values.fold(0, (a, b) => a + b);
+}
+
+/// Como a amizade com outra pessoa está. Os nomes são os que o servidor manda.
+enum Relacao {
+  nenhuma,
+
+  /// Esta pessoa pediu, e a outra ainda não respondeu.
+  enviado,
+
+  /// A outra pediu e espera uma resposta.
+  recebido,
+  amigos,
+}
+
+/// Outra pessoa que usa o app.
+@immutable
+class Pessoa {
+  const Pessoa({
+    required this.id,
+    required this.nome,
+    this.foto,
+    required this.pontos,
+    required this.conquistas,
+    required this.casos,
+    this.relacao = Relacao.nenhuma,
+    this.mostraJogos = false,
+  });
+
+  final String id;
+  final String nome;
+  final String? foto;
+  final int pontos;
+  final int conquistas;
+
+  /// Jogos com todas as conquistas.
+  final int casos;
+  final Relacao relacao;
+
+  /// São amigos ou o perfil dela é público.
+  final bool mostraJogos;
+
+  int get nivel => Nivel.dosPontos(pontos).numero;
+
+  Pessoa semRelacao() => com(Relacao.nenhuma, mostraJogos: false);
+
+  Pessoa com(Relacao relacao, {required bool mostraJogos}) => Pessoa(
+    id: id,
+    nome: nome,
+    foto: foto,
+    pontos: pontos,
+    conquistas: conquistas,
+    casos: casos,
+    relacao: relacao,
+    mostraJogos: mostraJogos,
+  );
+}
+
+/// Amigos e pedidos de quem usa este celular.
+@immutable
+class Circulo {
+  const Circulo({required this.pessoas, required this.perfilPublico});
+
+  final List<Pessoa> pessoas;
+  final bool perfilPublico;
 }
 
 /// Tudo o que as telas precisam mostrar.

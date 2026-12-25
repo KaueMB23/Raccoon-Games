@@ -31,16 +31,24 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  late ServidorFalso servidor;
+  setUp(() => servidor = ServidorFalso());
+
   /// Como abrir o app de novo: outro estado, com o mesmo celular por trás.
   Future<EstadoDoApp> abrir({bool contaLigada = true}) async {
+    if (!contaLigada) servidor = ServidorFalso(contaLigada: false);
     final estado = EstadoDoApp(
-      ServidorFalso(contaLigada: contaLigada).repositorio,
+      servidor.repositorio,
       gaveta: Gaveta(SharedPreferencesAsync()),
     );
     await estado.abrir();
     if (contaLigada) await estado.atualizar();
     return estado;
   }
+
+  /// Outro celular, ou o mesmo depois de desinstalar o app.
+  void trocarDeCelular() => SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.empty();
 
   test('jogos à mão e reviews voltam ao abrir o app de novo', () async {
     final antes = await abrir()
@@ -90,36 +98,101 @@ void main() {
     expect(depois.reviews, isEmpty);
   });
 
-  test('sair da conta mantém o que a pessoa fez no app', () async {
-    final antes = await abrir()
+  test('o que a pessoa fez volta em outro celular', () async {
+    (await abrir())
       ..adicionarAMao('Da Epic', Plataforma.epic)
-      ..adicionarAMao('Gato Quântico', Plataforma.playstation)
       ..publicarReview(_review);
-    await antes.sair();
-    expect(antes.jogos.map((j) => j.nome), ['Da Epic', 'Gato Quântico']);
-    expect(antes.jogos.last.edicaoPrincipal.aMao, isTrue);
+    await pumpEventQueue();
 
-    final semConta = await abrir(contaLigada: false);
-    expect(semConta.jogos, hasLength(2));
-    expect(semConta.reviews, hasLength(1));
+    trocarDeCelular();
+    final novo = await abrir();
+    expect(novo.jogos.first.nome, 'Da Epic');
+    expect(novo.reviews.single.texto, _review.texto);
+    expect(novo.copiaEmDia, isTrue);
 
-    // Ao ligar a conta de novo, o jogo volta a ser um só.
-    final comConta = await abrir();
-    expect(comConta.jogos, hasLength(4));
-    expect(comConta.jogo('10')!.edicoes, hasLength(2));
+    // O que se apaga em um celular some do outro.
+    novo
+      ..removerAMao(novo.jogos.first, Plataforma.epic)
+      ..apagarReview(novo.reviews.single);
+    await pumpEventQueue();
+    trocarDeCelular();
+    final outro = await abrir();
+    expect(outro.jogos, hasLength(3));
+    expect(outro.reviews, isEmpty);
+  });
+
+  test('sem internet, a mudança fica no celular e vai depois', () async {
+    final estado = await abrir();
+    servidor.erros['/guardado'] = (502, 'steam_fora_do_ar');
+    estado.adicionarAMao('Da Epic', Plataforma.epic);
+    await pumpEventQueue();
+    expect(estado.copiaEmDia, isFalse);
+    expect(servidor.guardado, isNull);
+
+    servidor.erros.clear();
+    final depois = await abrir();
+    expect(depois.jogos.first.nome, 'Da Epic');
+    expect(depois.copiaEmDia, isTrue);
+    expect((servidor.guardado!['jogos'] as List).single['nome'], 'Da Epic');
+  });
+
+  test(
+    'o que foi feito antes de haver conta se junta ao que há nela',
+    () async {
+      (await abrir()).adicionarAMao('Da conta', Plataforma.epic);
+      await pumpEventQueue();
+      final daConta = servidor.guardado;
+
+      // Como a versão 0.4.1 deixava: sem dizer se havia cópia.
+      trocarDeCelular();
+      await SharedPreferencesAsync().setString(
+        'feito_no_app',
+        '{"jogos":[{"id":"a-mao-1","nome":"Daqui","plataformas":["epic"]}],'
+            '"reviews":[]}',
+      );
+      servidor.guardado = daConta;
+      final estado = await abrir();
+      expect(estado.jogos.take(2).map((j) => j.nome), ['Daqui', 'Da conta']);
+      expect(servidor.guardado!['jogos'], hasLength(2));
+    },
+  );
+
+  test('sair da conta tira do celular o que está guardado nela', () async {
+    final estado = await abrir()
+      ..adicionarAMao('Da Epic', Plataforma.epic)
+      ..publicarReview(_review);
+    await pumpEventQueue();
+    final daConta = servidor.guardado;
+    await estado.sair();
+    expect(estado.jogos, isEmpty);
+    expect(estado.reviews, isEmpty);
+    expect((await abrir(contaLigada: false)).jogos, isEmpty);
+
+    servidor = ServidorFalso()..guardado = daConta;
+    final deVolta = await abrir();
+    expect(deVolta.jogos.first.nome, 'Da Epic');
+    expect(deVolta.reviews, hasLength(1));
+  });
+
+  test('sair sem ter conseguido guardar na conta não perde nada', () async {
+    servidor.erros['/guardado'] = (502, 'steam_fora_do_ar');
+    final estado = await abrir()
+      ..adicionarAMao('Da Epic', Plataforma.epic);
+    await pumpEventQueue();
+    await estado.sair();
+    expect(estado.jogos.single.nome, 'Da Epic');
+
+    servidor = ServidorFalso();
+    expect((await abrir()).jogos.first.nome, 'Da Epic');
+    expect((servidor.guardado!['jogos'] as List).single['nome'], 'Da Epic');
   });
 
   test('se a loja mudar o nome do jogo, ele não aparece duas vezes', () async {
     (await abrir()).adicionarAMao('Gato Quântico', Plataforma.playstation);
+    await pumpEventQueue();
 
-    final servidor = ServidorFalso();
     ((servidor.conta['jogos'] as List).first as Map)['nome'] = 'Gato 2';
-    final estado = EstadoDoApp(
-      servidor.repositorio,
-      gaveta: Gaveta(SharedPreferencesAsync()),
-    );
-    await estado.abrir();
-    await estado.atualizar();
+    final estado = await abrir();
     expect(estado.jogos, hasLength(3));
     expect(estado.jogo('10')!.nome, 'Gato 2');
     expect(estado.jogo('10')!.estaEm(Plataforma.playstation), isTrue);
