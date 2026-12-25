@@ -12,6 +12,12 @@ const PEDIDOS_SEM_RESPOSTA = 50;
 /** Quantas reviews vêm de cada vez. */
 const REVIEWS_POR_VEZ = 30;
 
+/** Quantas denúncias quem criou o app vê de cada vez. */
+const DENUNCIAS_POR_VEZ = 50;
+
+/** Os mesmos de `MotivoDaDenuncia` em lib/dados/modelos.dart. */
+const MOTIVOS = ['ofensa', 'propaganda', 'spoiler', 'outro'];
+
 /** Como a outra pessoa está para quem pergunta. */
 export type Relacao = 'nenhuma' | 'enviado' | 'recebido' | 'amigos';
 
@@ -52,6 +58,23 @@ export interface Review extends Omit<ReviewDaCopia, 'origem'>, ConferidoNaSteam 
   escrita: number;
   uteis: number;
   acheiUtil: boolean;
+}
+
+/** Uma review que alguém denunciou, como quem criou o app a vê. */
+export interface Denuncia {
+  review: Review;
+  /** Quantas pessoas deram cada motivo. Quem elas são não sai daqui. */
+  motivos: Record<string, number>;
+  /** Já foi tirada do ar. */
+  tirada: boolean;
+}
+
+/** Como as reviews da pessoa estão para os outros. */
+export interface Situacao {
+  /** As que estão na cópia já aparecem iguais para todo mundo. */
+  publicado: boolean;
+  /** Os jogos das que foram tiradas do ar depois de uma denúncia. */
+  foraDoAr: string[];
 }
 
 /**
@@ -106,6 +129,7 @@ export class Pessoas extends DurableObject<Ambiente> {
       total INTEGER,
       origem TEXT NOT NULL,
       escrita INTEGER NOT NULL,
+      tirada INTEGER NOT NULL DEFAULT 0,
       UNIQUE (pessoa, jogo_de_busca)
     )`);
     this.#sql('CREATE INDEX IF NOT EXISTS reviews_do_jogo ON reviews (jogo_de_busca)');
@@ -113,6 +137,15 @@ export class Pessoas extends DurableObject<Ambiente> {
     this.#sql(`CREATE TABLE IF NOT EXISTS uteis (
       review TEXT NOT NULL REFERENCES reviews (id),
       quem TEXT NOT NULL REFERENCES pessoas (id),
+      PRIMARY KEY (review, quem)
+    )`);
+    // `vista` quando quem criou o app já decidiu. A linha fica, para a review
+    // continuar escondida de quem a denunciou.
+    this.#sql(`CREATE TABLE IF NOT EXISTS denuncias (
+      review TEXT NOT NULL REFERENCES reviews (id),
+      quem TEXT NOT NULL REFERENCES pessoas (id),
+      motivo TEXT NOT NULL,
+      vista INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (review, quem)
     )`);
     // `bloqueada` é o id da pessoa ou, se ela apagou a conta, a marca dela.
@@ -158,8 +191,13 @@ export class Pessoas extends DurableObject<Ambiente> {
       this.#sql('UPDATE bloqueios SET bloqueada = ? WHERE bloqueada = ?', marca, eu.id);
       this.#sql('DELETE FROM bloqueios WHERE quem = ?', eu.id);
       this.#sql('DELETE FROM amizades WHERE quem_pediu = ?1 OR quem_recebeu = ?1', eu.id);
-      this.#sql('DELETE FROM uteis WHERE quem = ?', eu.id);
-      this.#sql('DELETE FROM uteis WHERE review IN (SELECT id FROM reviews WHERE pessoa = ?)', eu.id);
+      for (const tabela of ['uteis', 'denuncias']) {
+        this.#sql(
+          `DELETE FROM ${tabela}
+          WHERE quem = ?1 OR review IN (SELECT id FROM reviews WHERE pessoa = ?1)`,
+          eu.id,
+        );
+      }
       this.#sql('DELETE FROM reviews WHERE pessoa = ?', eu.id);
       this.#sql('DELETE FROM guardados WHERE pessoa = ?', eu.id);
       this.#sql('DELETE FROM pessoas WHERE id = ?', eu.id);
@@ -325,14 +363,22 @@ export class Pessoas extends DurableObject<Ambiente> {
     return true;
   }
 
-  /**
-   * O que a pessoa fez no app, no formato que o app mandou, e se as reviews de lá
-   * já estão iguais para todo mundo.
-   */
-  guardado(conta: string): { dados: string | null; publicado: boolean } {
+  /** O que a pessoa fez no app, no formato que o app mandou. */
+  guardado(conta: string): { dados: string | null } & Situacao {
+    return { dados: this.#copia(this.#quem(conta)?.id ?? ''), ...this.situacao(conta) };
+  }
+
+  situacao(conta: string): Situacao {
     const id = this.#quem(conta)?.id ?? '';
     const { mudaram, sobraram } = this.#porPublicar(id);
-    return { dados: this.#copia(id), publicado: mudaram.length === 0 && sobraram.length === 0 };
+    const tiradas = this.#sql<{ jogo: string }>(
+      "SELECT jogo FROM reviews WHERE pessoa = ? AND tirada = 1 AND texto <> ''",
+      id,
+    );
+    return {
+      publicado: mudaram.length === 0 && sobraram.length === 0,
+      foraDoAr: tiradas.map((r) => r.jogo),
+    };
   }
 
   /**
@@ -406,14 +452,11 @@ export class Pessoas extends DurableObject<Ambiente> {
   ): { reviews: Review[]; temMais: boolean; media: number | null; quantas: number | null } {
     const eu = this.#quem(conta)?.id ?? '';
     const daqui = `FROM reviews r JOIN pessoas p ON p.id = r.pessoa
-      WHERE ${SEM_BLOQUEIO} ${jogo === null ? '' : 'AND r.jogo_de_busca = ?2'}`;
+      WHERE ${NO_AR} ${jogo === null ? '' : 'AND r.jogo_de_busca = ?2'}
+        AND NOT EXISTS (SELECT 1 FROM denuncias WHERE review = r.id AND quem = ?1)`;
     const doJogo = paraBusca(jogo ?? '');
     const linhas = this.#sql<LinhaDeReview>(
-      `SELECT r.id, r.jogo, r.plataforma, r.nota, r.texto, r.spoiler, r.destaque, r.capa,
-        r.minutos, r.ganhas, r.total, r.escrita, p.id AS autor, p.nome, p.foto, p.pontos,
-        (SELECT count(*) FROM uteis WHERE review = r.id) AS uteis,
-        EXISTS (SELECT 1 FROM uteis WHERE review = r.id AND quem = ?1) AS acheiUtil
-      ${daqui} AND p.id <> ?1
+      `SELECT ${CAMPOS_DA_REVIEW} ${daqui} AND p.id <> ?1
       ORDER BY r.destaque DESC, r.escrita DESC, r.rowid DESC
       LIMIT ${REVIEWS_POR_VEZ + 1} OFFSET ?3`,
       eu,
@@ -429,15 +472,7 @@ export class Pessoas extends DurableObject<Ambiente> {
             doJogo,
           );
     return {
-      reviews: linhas
-        .slice(0, REVIEWS_POR_VEZ)
-        .map(({ autor, nome, foto, pontos, spoiler, destaque, acheiUtil, ...review }) => ({
-          ...review,
-          spoiler: spoiler === 1,
-          destaque: destaque === 1,
-          acheiUtil: acheiUtil === 1,
-          autor: { id: autor, nome, foto, pontos },
-        })),
+      reviews: linhas.slice(0, REVIEWS_POR_VEZ).map(paraReview),
       temMais: linhas.length > REVIEWS_POR_VEZ,
       media: soma?.media ?? null,
       quantas: soma?.quantas ?? null,
@@ -447,14 +482,7 @@ export class Pessoas extends DurableObject<Ambiente> {
   /** Falso se a review não existe, é de quem pede ou um dos dois bloqueou o outro. */
   acharUtil(conta: string, review: string, util: boolean): boolean {
     const eu = this.#quem(conta);
-    if (!eu) return false;
-    const existe = this.#sql(
-      `SELECT 1 FROM reviews r JOIN pessoas p ON p.id = r.pessoa
-      WHERE r.id = ?2 AND p.id <> ?1 AND ${SEM_BLOQUEIO}`,
-      eu.id,
-      review,
-    );
-    if (existe.length === 0) return false;
+    if (!eu || !this.#podeVer(eu.id, review)) return false;
     this.#sql(
       util
         ? 'INSERT OR IGNORE INTO uteis (review, quem) VALUES (?, ?)'
@@ -463,6 +491,71 @@ export class Pessoas extends DurableObject<Ambiente> {
       eu.id,
     );
     return true;
+  }
+
+  /**
+   * Esconde a review de quem denunciou e a põe na lista de quem criou o app.
+   * Falso se a pessoa não pode vê-la.
+   */
+  denunciar(conta: string, review: string, motivo: string): boolean {
+    const eu = this.#quem(conta);
+    if (!eu || !this.#podeVer(eu.id, review)) return false;
+    this.#sql(
+      'INSERT OR IGNORE INTO denuncias (review, quem, motivo) VALUES (?, ?, ?)',
+      review,
+      eu.id,
+      motivo,
+    );
+    return true;
+  }
+
+  /**
+   * O que quem criou o app precisa olhar, com as mais denunciadas primeiro, e
+   * depois o que já tirou do ar. Aqui bloqueio não conta: senão, bastaria
+   * bloquear essa pessoa para escapar.
+   */
+  denuncias(conta: string): Denuncia[] {
+    const linhas = this.#sql<LinhaDeReview & { tirada: number; motivos: string | null }>(
+      `SELECT ${CAMPOS_DA_REVIEW}, r.tirada, group_concat(d.motivo) AS motivos
+      FROM reviews r
+      JOIN pessoas p ON p.id = r.pessoa
+      LEFT JOIN denuncias d ON d.review = r.id
+      WHERE r.texto <> ''
+      GROUP BY r.id
+      HAVING r.tirada = 1 OR sum(d.vista = 0) > 0
+      ORDER BY r.tirada, count(d.quem) DESC, r.escrita DESC
+      LIMIT ${DENUNCIAS_POR_VEZ}`,
+      this.#quem(conta)?.id ?? '',
+    );
+    return linhas.map(({ tirada, motivos, ...linha }) => {
+      const dados = motivos?.split(',') ?? [];
+      return {
+        review: paraReview(linha),
+        motivos: Object.fromEntries(
+          MOTIVOS.filter((m) => dados.includes(m)).map((m) => [m, dados.filter((d) => d === m).length]),
+        ),
+        tirada: tirada === 1,
+      };
+    });
+  }
+
+  /** Tira a review do ar, ou a deixa ou põe de volta. Falso se ela não existe. */
+  julgar(review: string, tirar: boolean): boolean {
+    if (this.#sql('SELECT 1 FROM reviews WHERE id = ?', review).length === 0) return false;
+    this.#sql('UPDATE reviews SET tirada = ? WHERE id = ?', tirar ? 1 : 0, review);
+    this.#sql('UPDATE denuncias SET vista = 1 WHERE review = ?', review);
+    return true;
+  }
+
+  /** A review é de outra pessoa e está no ar para `eu`, mesmo que já denunciada. */
+  #podeVer(eu: string, review: string): boolean {
+    const linhas = this.#sql(
+      `SELECT 1 FROM reviews r JOIN pessoas p ON p.id = r.pessoa
+      WHERE r.id = ?2 AND p.id <> ?1 AND ${NO_AR}`,
+      eu,
+      review,
+    );
+    return linhas.length > 0;
   }
 
   #copia(id: string): string | null {
@@ -485,13 +578,23 @@ export class Pessoas extends DurableObject<Ambiente> {
     );
     return {
       mudaram: [...daCopia].filter(([jogo]) => !iguais.has(jogo)).map(([, review]) => review),
-      sobraram: noAr.filter((r) => !daCopia.has(r.jogo_de_busca)).map((r) => r.id),
+      // Sem origem, é uma que já foi esvaziada por [#tirarReview].
+      sobraram: noAr.filter((r) => r.origem && !daCopia.has(r.jogo_de_busca)).map((r) => r.id),
     };
   }
 
+  /**
+   * A pessoa apagou a review. Se ela tinha sido tirada do ar, sobra a linha sem o
+   * texto, para a proibição não sumir escrevendo de novo sobre o mesmo jogo.
+   */
   #tirarReview(id: string): void {
     this.#sql('DELETE FROM uteis WHERE review = ?', id);
-    this.#sql('DELETE FROM reviews WHERE id = ?', id);
+    this.#sql("UPDATE reviews SET texto = '', origem = '' WHERE id = ? AND tirada = 1", id);
+    this.#sql(
+      'DELETE FROM denuncias WHERE review IN (SELECT id FROM reviews WHERE id = ? AND tirada = 0)',
+      id,
+    );
+    this.#sql('DELETE FROM reviews WHERE id = ? AND tirada = 0', id);
   }
 
   /** Lê pessoas como `?1` as vê. Em `de`, as tabelas são `p` e `a`. */
@@ -540,6 +643,35 @@ const SEM_BLOQUEIO = `NOT EXISTS (
   SELECT 1 FROM bloqueios
   WHERE (quem = ?1 AND bloqueada = p.id) OR (quem = p.id AND bloqueada = ?1)
 )`;
+
+/** A review `r`, de `p`, aparece para `?1`. */
+const NO_AR = `r.tirada = 0 AND ${SEM_BLOQUEIO}`;
+
+/** O que uma [LinhaDeReview] tem, com `r` e `p` como em [NO_AR]. */
+const CAMPOS_DA_REVIEW = `r.id, r.jogo, r.plataforma, r.nota, r.texto, r.spoiler, r.destaque,
+  r.capa, r.minutos, r.ganhas, r.total, r.escrita, p.id AS autor, p.nome, p.foto, p.pontos,
+  (SELECT count(*) FROM uteis WHERE review = r.id) AS uteis,
+  EXISTS (SELECT 1 FROM uteis WHERE review = r.id AND quem = ?1) AS acheiUtil`;
+
+const paraReview = ({
+  autor,
+  nome,
+  foto,
+  pontos,
+  spoiler,
+  destaque,
+  acheiUtil,
+  ...review
+}: LinhaDeReview): Review => ({
+  ...review,
+  spoiler: spoiler === 1,
+  destaque: destaque === 1,
+  acheiUtil: acheiUtil === 1,
+  autor: { id: autor, nome, foto, pontos },
+});
+
+export const motivoValido = (motivo: unknown): motivo is string =>
+  typeof motivo === 'string' && MOTIVOS.includes(motivo);
 
 /** Sem acentos nem maiúsculas, para "teo" achar "Téo". */
 export const paraBusca = (texto: string) =>

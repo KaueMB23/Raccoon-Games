@@ -12,7 +12,7 @@ import {
 } from './erros.ts';
 import { jogosAMao } from './guardado.ts';
 import { abrirSessao, enderecoDeEntrada, sessaoDe, voltarParaOApp, type Sessao } from './login.ts';
-import { paraBusca, type Pessoas } from './pessoas.ts';
+import { motivoValido, paraBusca, type Pessoas } from './pessoas.ts';
 import { publicar } from './reviews.ts';
 import { Steam } from './steam.ts';
 
@@ -175,9 +175,24 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
   'DELETE /reviews/{id}/util': async ({ conta, id, pessoas }) =>
     (await pessoas.acharUtil(conta, id, false)) ? {} : falhar(reviewNaoEncontrada),
 
+  'PUT /reviews/{id}/denuncia': async ({ conta, id, corpo, pessoas }) => {
+    const motivo = (await corpo())?.motivo;
+    if (!motivoValido(motivo)) throw pedidoInvalido('Diga o motivo da denúncia.');
+    return (await pessoas.denunciar(conta, id, motivo)) ? {} : falhar(reviewNaoEncontrada);
+  },
+  // Para os outros, estes dois endereços não existem.
+  'GET /denuncias': ({ conta, criador, pessoas }) =>
+    criador ? pessoas.denuncias(conta) : falhar(naoEncontrado),
+  'PUT /denuncias/{id}': async ({ criador, id, corpo, pessoas }) => {
+    if (!criador) throw naoEncontrado();
+    const tirar = (await corpo())?.tirar;
+    if (typeof tirar !== 'boolean') throw pedidoInvalido('Diga se a review sai do ar.');
+    return (await pessoas.julgar(id, tirar)) ? {} : falhar(reviewNaoEncontrada);
+  },
+
   'GET /guardado': async ({ conta, pessoas }) => {
-    const { dados, publicado } = await pessoas.guardado(conta);
-    return { dados: JSON.parse(dados ?? 'null'), publicado };
+    const { dados, ...situacao } = await pessoas.guardado(conta);
+    return { dados: JSON.parse(dados ?? 'null'), ...situacao };
   },
   'PUT /guardado': async ({ conta, criador, busca, corpo, steam, pessoas }) => {
     const dados = await corpo(LIMITE_DA_COPIA);
@@ -187,7 +202,9 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     const paraPublicar = busca.has('reviews');
     const mudaram =
       (await pessoas.guardar(conta, JSON.stringify(dados), paraPublicar)) ?? falhar(semPerfil);
-    return { publicado: paraPublicar && (await publicar(mudaram, { conta, criador, steam, pessoas })) };
+    if (!paraPublicar) return {};
+    await publicar(mudaram, { conta, criador, steam, pessoas });
+    return pessoas.situacao(conta);
   },
 };
 

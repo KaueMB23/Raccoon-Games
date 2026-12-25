@@ -167,10 +167,10 @@ test('o que a pessoa fez no app volta igual, e só para ela', async () => {
   assert.equal((await ler<{ erro: string }>('1', '/guardado', 'PUT', feitos)).dados.erro, 'sem_perfil');
   await chegar('1', 'Bia');
   await chegar('2', 'Téo');
-  assert.deepEqual((await ler('1', '/guardado')).dados, { dados: null, publicado: true });
+  assert.deepEqual((await ler('1', '/guardado')).dados, { dados: null, publicado: true, foraDoAr: [] });
   assert.equal((await ler('1', '/guardado', 'PUT', feitos)).status, 200);
-  assert.deepEqual((await ler('1', '/guardado')).dados, { dados: feitos, publicado: true });
-  assert.deepEqual((await ler('2', '/guardado')).dados, { dados: null, publicado: true });
+  assert.deepEqual((await ler('1', '/guardado')).dados, { dados: feitos, publicado: true, foraDoAr: [] });
+  assert.deepEqual((await ler('2', '/guardado')).dados, { dados: null, publicado: true, foraDoAr: [] });
   assert.equal((await ler('1', '/guardado', 'PUT', { x: 'a'.repeat(1_000_000) })).status, 413);
   assert.equal((await ler('1', '/guardado', 'PUT')).status, 400);
 });

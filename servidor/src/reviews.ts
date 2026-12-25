@@ -6,8 +6,8 @@ import type { Steam } from './steam.ts';
 
 /**
  * Mostra a todo mundo as reviews que `conta` acabou de escrever ou mudar. As
- * conquistas de cada uma são as que a Steam informa agora. Falso se a Steam não
- * respondeu: a cópia continua guardada, e o app manda de novo depois.
+ * conquistas de cada uma são as que a Steam informa agora. Se ela não responder,
+ * nada vai ao ar: a cópia continua guardada, e o app manda de novo depois.
  */
 export async function publicar(
   reviews: ReviewDaCopia[],
@@ -17,18 +17,16 @@ export async function publicar(
     steam: Steam;
     pessoas: DurableObjectStub<Pessoas>;
   },
-): Promise<boolean> {
-  if (reviews.length === 0) return true;
+): Promise<void> {
+  if (reviews.length === 0) return;
   try {
     const conferidas = await conferir(steam, conta, reviews);
     await pessoas.porNoAr(
       conta,
       conferidas.map((review) => ({ ...review, destaque: review.destaque && criador })),
     );
-    return true;
   } catch (erro) {
     console.error('publicar reviews', erro);
-    return false;
   }
 }
 

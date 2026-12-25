@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { assinar } from '../src/assinatura.ts';
-import type { Pessoa, Review } from '../src/pessoas.ts';
+import type { Denuncia, Pessoa, Review, Situacao } from '../src/pessoas.ts';
 import { chamar, esquecerPessoas, fingirSteam, SEGREDO } from './apoio.ts';
 
 beforeEach(() => void esquecerPessoas());
@@ -151,7 +151,7 @@ test('editar troca o texto e guarda os úteis, e apagar tira do ar', async () =>
 test('versões antigas guardam a cópia sem publicar', async () => {
   await chegar('1', 'Bia');
   await chegar('2', 'Téo');
-  assert.deepEqual((await pedir('1', 'PUT', '/guardado', { reviews: [hades] })).dados, { publicado: false });
+  assert.deepEqual((await pedir('1', 'PUT', '/guardado', { reviews: [hades] })).dados, {});
   assert.deepEqual(await textos('2'), []);
   // O app novo vê que falta publicar e manda de novo.
   assert.equal(await publicado('1'), false);
@@ -168,7 +168,7 @@ test('sem a Steam a cópia fica guardada para publicar depois', async () => {
   await chegar('2', 'Téo');
   fingirSteam({ GetOwnedGames: 503 });
   const { status, dados } = await pedir('1', 'PUT', '/guardado?reviews=1', { reviews: [hades] });
-  assert.deepEqual([status, dados], [200, { publicado: false }]);
+  assert.deepEqual([status, dados], [200, { publicado: false, foraDoAr: [] }]);
   assert.equal(await publicado('1'), false);
   assert.deepEqual(await textos('2'), []);
   mock.restoreAll();
@@ -314,4 +314,101 @@ test('uma conferência atrasada não desfaz o que a pessoa mudou depois', async 
   await pedir('1', 'PUT', '/guardado?reviews=1', { reviews: [hades] });
   mock.restoreAll();
   assert.deepEqual(await textos('2'), []);
+});
+
+const denunciar = async (conta: string, id: string, motivo: unknown = 'ofensa') =>
+  (await pedir(conta, 'PUT', `/reviews/${id}/denuncia`, { motivo })).status;
+
+const denuncias = async () =>
+  (await pedir<Denuncia[]>(CRIADOR, 'GET', '/denuncias')).dados.map((d) => [
+    d.review.texto,
+    d.motivos,
+    d.tirada,
+  ]);
+
+const julgar = async (id: string, tirar: boolean, conta = CRIADOR) =>
+  (await pedir(conta, 'PUT', `/denuncias/${id}`, { tirar })).status;
+
+const foraDoAr = async (conta: string) =>
+  (await pedir<Situacao>(conta, 'GET', '/guardado')).dados.foraDoAr;
+
+/** Bia escreve sobre Hades, e os outros três a leem. */
+async function comUmaReview() {
+  for (const [conta, nome] of [['1', 'Bia'], ['2', 'Téo'], ['3', 'Nina'], [CRIADOR, 'Raccoon']] as const) {
+    await chegar(conta, nome);
+  }
+  await escrever('1', hades);
+  return (await ler('2')).reviews[0]!.id;
+}
+
+test('denunciar esconde a review de quem denunciou e avisa quem criou o app', async () => {
+  const id = await comUmaReview();
+  assert.equal(await denunciar('2', id, 'inventado'), 400);
+  assert.equal(await denunciar('1', id), 404, 'a própria');
+  assert.equal(await denunciar('2', 'inventada'), 404);
+  assert.equal(await denunciar('2', id), 200);
+  assert.equal(await denunciar('2', id, 'outro'), 200, 'repetir não conta de novo');
+  assert.equal(await denunciar('3', id, 'outro'), 200);
+
+  assert.deepEqual(await textos('2'), []);
+  assert.equal((await ler('2', '?jogo=Hades')).quantas, 0);
+  assert.deepEqual(await textos(CRIADOR), ['Fuja do inferno.'], 'continua no ar para os outros');
+  assert.deepEqual(await denuncias(), [['Fuja do inferno.', { ofensa: 1, outro: 1 }, false]]);
+
+  // Os outros nem ficam sabendo que esses endereços existem.
+  for (const conta of ['1', '2']) {
+    const lista = await pedir<{ erro: string }>(conta, 'GET', '/denuncias');
+    assert.deepEqual([lista.status, lista.dados.erro], [404, 'nao_encontrado']);
+    assert.equal(await julgar(id, true, conta), 404);
+  }
+});
+
+test('manter a review tira da lista, e uma denúncia nova a traz de volta', async () => {
+  const id = await comUmaReview();
+  await denunciar('2', id);
+  assert.equal(await julgar(id, false), 200);
+  assert.deepEqual(await denuncias(), []);
+  assert.deepEqual(await textos('2'), [], 'quem denunciou continua sem ver');
+  assert.deepEqual(await textos('3'), ['Fuja do inferno.']);
+  await denunciar('3', id);
+  assert.deepEqual(await denuncias(), [['Fuja do inferno.', { ofensa: 2 }, false]]);
+});
+
+test('a review tirada do ar some para todos, e quem escreveu fica sabendo', async () => {
+  const id = await comUmaReview();
+  await denunciar('2', id);
+  assert.equal(await julgar(id, true), 200);
+  assert.deepEqual(await textos('3'), []);
+  assert.deepEqual([(await ler('3', '?jogo=Hades')).media, await foraDoAr('1')], [null, ['Hades']]);
+  assert.equal((await pedir('3', 'PUT', `/reviews/${id}/util`)).status, 404);
+
+  // Nem editando, nem apagando e escrevendo de novo ela volta sozinha.
+  await escrever('1', { ...hades, texto: 'Editei.' });
+  assert.deepEqual(await denuncias(), [['Editei.', { ofensa: 1 }, true]]);
+  await escrever('1');
+  assert.deepEqual([await denuncias(), await foraDoAr('1'), await publicado('1')], [[], [], true]);
+  await escrever('1', { ...hades, texto: 'De novo.' });
+  assert.deepEqual([await textos('3'), await foraDoAr('1')], [[], ['Hades']]);
+
+  assert.equal(await julgar(id, false), 200);
+  assert.deepEqual([await textos('3'), await foraDoAr('1')], [['De novo.'], []]);
+});
+
+test('bloquear quem criou o app não esconde a review das denúncias', async () => {
+  const id = await comUmaReview();
+  const raccoon = (await pedir<Pessoa[]>('1', 'GET', '/pessoas?nome=raccoon')).dados[0]!.id;
+  await pedir('1', 'PUT', `/bloqueados/${raccoon}`);
+  await denunciar('2', id);
+  assert.equal((await denuncias()).length, 1);
+});
+
+test('apagar a conta leva as denúncias junto', async () => {
+  const id = await comUmaReview();
+  await escrever('2', { ...hades, texto: 'Do Téo.' });
+  const doTeo = (await ler('3')).reviews.find((r) => r.texto === 'Do Téo.')!.id;
+  await denunciar('2', id);
+  await denunciar('3', doTeo);
+  await julgar(doTeo, true);
+  assert.equal((await pedir('2', 'DELETE', '/perfil')).status, 200);
+  assert.deepEqual(await denuncias(), []);
 });

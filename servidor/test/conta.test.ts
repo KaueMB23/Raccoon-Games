@@ -96,7 +96,7 @@ test('apagar a conta tira tudo e desconecta todos os celulares', async () => {
   // Se voltar, começa do zero.
   const deVolta = await entrar('2', -1);
   assert.equal(await abrirBiblioteca(deVolta, 'Téo'), 200);
-  assert.deepEqual((await pedir(deVolta, 'GET', '/guardado')).dados, { dados: null, publicado: true });
+  assert.deepEqual((await pedir(deVolta, 'GET', '/guardado')).dados, { dados: null, publicado: true, foraDoAr: [] });
   assert.deepEqual((await amigos(deVolta)).pessoas, []);
 });
 
