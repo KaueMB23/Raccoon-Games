@@ -3,6 +3,8 @@
   "name": "raccoon-games",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // Guarda os erros na aba Observability do painel.
+  "observability": { "enabled": true },
   // Faltam aqui, de propósito, os dois segredos: ver README.md.
   "ratelimits": [
     {

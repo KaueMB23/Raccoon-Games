@@ -14,11 +14,11 @@ const ambiente = {
   LIMITE: { limit: async () => ({ success: permitido }) },
 } as Ambiente;
 
-export const chamar = (caminho: string, opcoes?: RequestInit, mudancas?: Partial<Ambiente>) =>
+export const chamar = (caminho: string, opcoes?: RequestInit, mudancas?: { [N in keyof Ambiente]?: unknown }) =>
   servidor.fetch(new Request(`https://servidor.teste${caminho}`, opcoes) as never, {
     ...ambiente,
     ...mudancas,
-  });
+  } as Ambiente);
 
 export const comSessao = async (caminho: string) =>
   chamar(caminho, {

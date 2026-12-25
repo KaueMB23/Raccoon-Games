@@ -60,7 +60,7 @@ escolha este repositório, use o nome `raccoon-games` e a pasta raiz `servidor`.
 Depois da primeira publicação, crie os dois segredos em **Settings > Variables
 and Secrets**. Daí em diante, cada mudança na `main` publica sozinha.
 
-Sem os segredos, o servidor responde erro 500 a tudo.
+Sem os segredos, o servidor responde erro 500 a tudo e diz qual deles falta.
 
 ## Limites
 
