@@ -52,12 +52,21 @@ class Imagem extends StatelessWidget {
 }
 
 /// Foto da conta ou, sem ela, o guaxinim.
-DecorationImage fotoDoPerfil(Perfil perfil) => DecorationImage(
-  image: switch (perfil.foto) {
-    final foto? => CachedNetworkImageProvider(foto, cacheManager: _guardadas),
-    null => const AssetImage('assets/mascote/avatar.webp') as ImageProvider,
-  },
-  fit: BoxFit.cover,
-  // Sem internet, fica só a moldura.
-  onError: (_, _) {},
-);
+class FotoDoPerfil extends StatelessWidget {
+  const FotoDoPerfil(this.perfil, {super.key});
+
+  final Perfil perfil;
+
+  @override
+  Widget build(BuildContext context) {
+    final guaxinim = Image.asset(
+      'assets/mascote/avatar.webp',
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+    );
+    return switch (perfil.foto) {
+      final foto? => Imagem(foto, reserva: guaxinim),
+      null => guaxinim,
+    };
+  }
+}

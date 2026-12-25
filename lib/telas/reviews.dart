@@ -196,16 +196,17 @@ class _Autor extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: _cor,
-            image: review.minha
-                ? fotoDoPerfil(EstadoDoApp.of(context).perfil)
-                : null,
             border: Border.all(
               width: larguraContorno,
               color: destaque ? Cores.dourado : Cores.contorno,
             ),
           ),
           child: review.minha
-              ? null
+              ? ClipOval(
+                  child: SizedBox.expand(
+                    child: FotoDoPerfil(EstadoDoApp.of(context).perfil),
+                  ),
+                )
               : ExcludeSemantics(
                   child: Text(
                     review.autor.characters.first,

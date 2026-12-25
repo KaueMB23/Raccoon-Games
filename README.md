@@ -4,11 +4,12 @@ App Android que junta seus jogos de Steam, Xbox, PlayStation e Epic em um lugar
 só: lista de jogos, lista de desejos com link para a loja, reviews e um nível
 único somando as conquistas.
 
-Na primeira versão, Steam e Xbox são contas ligadas de verdade. Jogos de
-PlayStation e Epic são adicionados à mão e não dão pontos de nível.
+A conta Steam é ligada de verdade: jogos, conquistas, lista de desejos e nível
+vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adicionados
+à mão e não dão pontos de nível.
 
-> **Versão de teste.** Jogos, preços, pontos e reviews são exemplos inventados.
-> A ligação real com as contas ainda não existe.
+> **Versão de teste.** Jogos adicionados à mão e reviews somem ao fechar o app, e
+> os avisos ainda não são enviados.
 
 ## Rodar
 
@@ -17,9 +18,15 @@ novo e do Android SDK.
 
 ```sh
 flutter pub get
-flutter run                  # no celular ou emulador conectado
+flutter run                  # no celular ou emulador conectado, com dados de exemplo
 flutter test                 # testes
-flutter build apk --release  # gera build/app/outputs/flutter-apk/app-release.apk
+```
+
+Para usar contas de verdade, diga o endereço do servidor (pasta `servidor/`):
+
+```sh
+flutter build apk --release --dart-define=SERVIDOR=https://endereco-do-servidor
+# gera build/app/outputs/flutter-apk/app-release.apk
 ```
 
 O APK sai assinado com uma chave de teste. Antes de publicar na Play Store é
@@ -31,15 +38,16 @@ preciso criar a chave definitiva, que não pode entrar neste repositório.
 | --- | --- |
 | `lib/telas/` | Uma tela por arquivo. `moldura_das_abas.dart` é a barra com as cinco abas |
 | `lib/componentes/` | Peças repetidas: cartões, botões, mascote, xadrez, painel de plataformas |
-| `lib/dados/` | Modelos, regra do nível, estado do app e os dados de exemplo |
+| `lib/dados/` | Modelos, regra do nível, estado do app, leitura da Steam e os dados de exemplo |
 | `lib/tema/` | Cores, letras e medidas do design |
 | `lib/rotas.dart` | Endereço de cada tela |
 | `assets/` | Capas, ícones, logos, mascote e a fonte |
 
-Para trocar os exemplos por dados reais, crie outra implementação de
-`Repositorio` (`lib/dados/repositorio.dart`) e use-a em `lib/main.dart`. As telas
-não mudam. A leitura das contas precisa passar por um servidor: a chave da Steam
-não pode vir dentro do aplicativo nem entrar neste repositório.
+Os dados entram no app por `Repositorio` (`lib/dados/repositorio.dart`), que tem
+duas versões: `steam.dart`, para contas de verdade, e `exemplo.dart`. A leitura
+passa pelo servidor porque a chave da Steam não pode vir dentro do aplicativo nem
+entrar neste repositório. O app guarda só a sessão que o servidor entrega, no
+armazenamento seguro do celular.
 
 ## Regra do nível
 

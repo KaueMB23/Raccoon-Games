@@ -126,7 +126,10 @@ class _Topo extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(color: Cores.lavanda, width: 4),
-                    image: fotoDoPerfil(perfil),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: FotoDoPerfil(perfil),
                   ),
                 ),
                 Expanded(
