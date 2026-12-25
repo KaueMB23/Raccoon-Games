@@ -199,6 +199,9 @@ void main() {
     final estado = await abrirApp(tester, repositorio: servidor.repositorio);
     await abrirAba(tester, 'Perfil');
     expect(find.text('Nenhum caso encerrado'), findsOneWidget);
+    await tester.tap(find.text('Nenhum caso encerrado'));
+    await tester.pumpAndSettle();
+    expect(find.text('Contas ligadas'), findsOneWidget);
 
     final [gato, paisagem, fila] = servidor.conta['jogos'] as List;
     (gato as Map)['total'] = 4;
@@ -214,6 +217,23 @@ void main() {
         {'nome': 'Senha 1', 'raridade': 'comum'},
       ];
     await estado.atualizar();
+    await tester.pumpAndSettle();
+    expect(find.text('2 casos encerrados'), findsOneWidget);
+
+    // Tocar mostra quais são, e o voltar da página do jogo retorna à lista.
+    await tester.tap(find.text('2 casos encerrados'));
+    await tester.pumpAndSettle();
+    expect(find.text('Casos encerrados'), findsOneWidget);
+    expect(find.text('4 conquistas'), findsOneWidget);
+    expect(find.text('1 conquista'), findsOneWidget);
+    expect(find.text('Só Paisagem'), findsNothing);
+    await tester.tap(find.text('Gato Quântico'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suas conquistas na Steam'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fila de Espera'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('2 casos encerrados'), findsOneWidget);
   });

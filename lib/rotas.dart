@@ -7,6 +7,7 @@ import 'dados/estado.dart';
 import 'dados/modelos.dart';
 import 'telas/adicionar_jogo.dart';
 import 'telas/boas_vindas.dart';
+import 'telas/casos_encerrados.dart';
 import 'telas/desejos.dart';
 import 'telas/detalhe_do_jogo.dart';
 import 'telas/escrever_review.dart';
@@ -25,8 +26,13 @@ abstract final class Rotas {
   static const desejos = '/desejos';
   static const reviews = '/reviews';
   static const perfil = '/perfil';
+  static const casos = '/perfil/casos';
 
   static String jogo(String id) => '/jogos/jogo/$id';
+
+  /// A página do jogo aberta pelos casos encerrados, para o voltar levar à
+  /// lista deles.
+  static String caso(String id) => '$casos/jogo/$id';
 
   /// Sem [plataforma], a pessoa escolhe na própria tela.
   static String adicionar([Plataforma? plataforma]) => Uri(
@@ -103,16 +109,7 @@ GoRouter criarRotas({
                           .firstOrNull,
                     ),
                   ),
-                  GoRoute(
-                    path: 'jogo/:id',
-                    redirect: (context, rota) {
-                      final id = rota.pathParameters['id'];
-                      final existe = EstadoDoApp.ler(context).jogo(id) != null;
-                      return existe ? null : Rotas.jogos;
-                    },
-                    builder: (_, rota) =>
-                        TelaDetalheDoJogo(id: rota.pathParameters['id']!),
-                  ),
+                  _rotaDoJogo(seNaoExistir: Rotas.jogos),
                 ],
               ),
             ],
@@ -148,6 +145,13 @@ GoRouter criarRotas({
                 path: Rotas.perfil,
                 builder: (context, _) =>
                     TelaPerfil(aoSair: () => sair(context)),
+                routes: [
+                  GoRoute(
+                    path: 'casos',
+                    builder: (_, _) => const TelaCasosEncerrados(),
+                    routes: [_rotaDoJogo(seNaoExistir: Rotas.casos)],
+                  ),
+                ],
               ),
             ],
           ),
@@ -156,3 +160,12 @@ GoRouter criarRotas({
     ],
   );
 }
+
+GoRoute _rotaDoJogo({required String seNaoExistir}) => GoRoute(
+  path: 'jogo/:id',
+  redirect: (context, rota) {
+    final id = rota.pathParameters['id'];
+    return EstadoDoApp.ler(context).jogo(id) == null ? seNaoExistir : null;
+  },
+  builder: (_, rota) => TelaDetalheDoJogo(id: rota.pathParameters['id']!),
+);

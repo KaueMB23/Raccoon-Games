@@ -37,7 +37,7 @@ class TelaPerfil extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (estado.temConta && !estado.esperando) ...[
-                _CasosEncerrados(estado.casosEncerrados),
+                _CasosEncerrados(estado.casosEncerrados.length),
                 const SizedBox(height: 24),
               ],
               Text('Contas ligadas', style: Textos.secao),
@@ -163,7 +163,7 @@ class _Topo extends StatelessWidget {
   }
 }
 
-/// Quantos carimbos a pessoa juntou.
+/// Quantos carimbos a pessoa juntou. Abre a lista dos jogos, se houver algum.
 class _CasosEncerrados extends StatelessWidget {
   const _CasosEncerrados(this.quantos);
 
@@ -172,6 +172,7 @@ class _CasosEncerrados extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: Cartao(
+      aoTocar: quantos == 0 ? null : () => context.go(Rotas.casos),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       child: Row(
         spacing: 16,
@@ -196,12 +197,14 @@ class _CasosEncerrados extends StatelessWidget {
                   quantos == 0
                       ? 'Faça todas as conquistas de um jogo para ganhar o '
                             'carimbo'
-                      : 'Jogos com todas as conquistas',
+                      : 'Ver os jogos completos',
                   style: Textos.pequeno,
                 ),
               ],
             ),
           ),
+          if (quantos > 0)
+            Icone(Icones.avancar, tamanho: 22, cor: Cores.textoSuave),
         ],
       ),
     ),

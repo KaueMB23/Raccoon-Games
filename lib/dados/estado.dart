@@ -168,11 +168,12 @@ class EstadoDoApp extends ChangeNotifier {
     return null;
   }
 
-  /// Em quantos jogos a pessoa fez todas as conquistas. O mesmo jogo em duas
-  /// plataformas conta uma vez só.
-  int get casosEncerrados => _jogos
-      .where((j) => j.edicoes.any((e) => e.progresso?.completo ?? false))
-      .length;
+  /// Jogos em que a pessoa fez todas as conquistas. O mesmo jogo em duas
+  /// plataformas aparece uma vez só.
+  List<Jogo> get casosEncerrados => [
+    for (final jogo in _jogos)
+      if (jogo.edicoes.any((e) => e.progresso?.completo ?? false)) jogo,
+  ];
 
   /// O jogo incompleto mais perto do fim.
   Jogo? get quaseCompleto {
