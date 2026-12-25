@@ -4,7 +4,9 @@ Fica entre o app e a Steam. Existe porque a chave da Steam não pode ir dentro d
 aplicativo. Roda no [Cloudflare Workers](https://developers.cloudflare.com/workers/).
 
 Ele não tem banco de dados: lê a Steam na hora, responde ao app e não guarda
-nada da pessoa. A senha dela nunca passa por aqui, só pela página da Steam.
+nada da pessoa. A senha dela nunca passa por aqui, só pela página da Steam. O
+registro de cada pedido na Cloudflare, que levaria o IP e a conta Steam, fica
+desligado em `wrangler.jsonc`; só os erros são registrados.
 
 ## O que ele responde
 
@@ -63,7 +65,8 @@ Nenhum dos dois entra neste repositório, que é público.
 No painel da Cloudflare, em **Workers & Pages > Create application > GitHub**,
 escolha este repositório, use o nome `raccoon-games` e a pasta raiz `servidor`.
 Depois da primeira publicação, crie os dois segredos em **Settings > Variables
-and Secrets**. Daí em diante, cada mudança na `main` publica sozinha.
+and Secrets**. Daí em diante, cada mudança na `main` publica sozinha. As outras
+branches não ganham endereço público, porque ele usaria os segredos de produção.
 
 Sem os segredos, o servidor responde erro 500 a tudo e diz qual deles falta.
 

@@ -3,6 +3,9 @@ import { ErroDoApp, semLogin } from './erros.ts';
 import { abrirSessao, contaDaSessao, enderecoDeEntrada, voltarParaOApp } from './login.ts';
 import { Steam } from './steam.ts';
 
+/** Em letras. O maior pedido do app hoje, o do login, não passa de 500. */
+const LIMITE_DO_CORPO = 10_000;
+
 export interface Ambiente {
   CHAVE_STEAM: string;
   SEGREDO_DA_SESSAO: string;
@@ -36,9 +39,7 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
     case 'GET /steam/volta':
       return ir(await voltarParaOApp(url, ambiente.SEGREDO_DA_SESSAO));
     case 'POST /steam/sessao':
-      return json(
-        await abrirSessao(await pedido.json<object>().catch(() => null), ambiente.SEGREDO_DA_SESSAO),
-      );
+      return json(await abrirSessao(await lerCorpo(pedido), ambiente.SEGREDO_DA_SESSAO));
   }
 
   const appid = /^GET \/jogos\/(\d{1,10})$/.exec(rota)?.[1];
@@ -50,6 +51,28 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
   if (appid) return json(await lerJogo(steam, conta, Number(appid)));
   if (rota === 'GET /desejos') return json(await lerDesejos(steam, conta));
   return json(await lerBiblioteca(steam, conta));
+}
+
+/**
+ * O objeto JSON que o app mandou, ou nulo se não for um. Para de ler no limite,
+ * para um pedido gigante não ocupar a memória do servidor.
+ */
+async function lerCorpo(pedido: Request): Promise<Record<string, unknown> | null> {
+  const leitor = pedido.body?.pipeThrough(new TextDecoderStream()).getReader();
+  let texto = '';
+  for (let parte = await leitor?.read(); parte && !parte.done; parte = await leitor?.read()) {
+    texto += parte.value;
+    if (texto.length > LIMITE_DO_CORPO) {
+      await leitor?.cancel();
+      throw new ErroDoApp(413, 'pedido_grande', 'O pedido passou do tamanho permitido.');
+    }
+  }
+  try {
+    const dados: unknown = JSON.parse(texto);
+    return typeof dados === 'object' ? (dados as Record<string, unknown> | null) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Diz qual segredo falta, sem mostrar valor nenhum, para dar para corrigir. */

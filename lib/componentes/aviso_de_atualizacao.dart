@@ -104,7 +104,9 @@ class _Baixando extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'Baixando a versão ${nova.nome}',
+              fracao < 1
+                  ? 'Baixando a versão ${nova.nome}'
+                  : 'Instalando a versão ${nova.nome}',
               style: Textos.corpoForte,
             ),
           ),
@@ -112,6 +114,10 @@ class _Baixando extends StatelessWidget {
         ],
       ),
       Barra(fracao),
+      Text(
+        'O app fecha no fim para atualizar. É só abrir de novo.',
+        style: Textos.pequeno.copyWith(color: Cores.textoSobreXadrez),
+      ),
     ],
   );
 }
