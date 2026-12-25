@@ -13,8 +13,10 @@ adicionados à mão, para nada se perder ao trocar de celular. Todo mundo vê no
 foto, nível, conquistas e casos encerrados dos outros. A lista de jogos só aparece
 para amigos ou se a pessoa deixar o perfil público.
 
-> **Versão de teste.** As reviews ainda não aparecem para outras pessoas, e os
-> avisos ainda não são enviados.
+> **Versão de teste.** As reviews ainda não aparecem para outras pessoas.
+
+O app avisa no celular quando você ganha uma conquista, sobe de nível ou quando um
+jogo da sua lista de desejos entra em promoção. Cada aviso liga e desliga no Perfil.
 
 ## Baixar
 
@@ -92,6 +94,23 @@ duas versões: `steam.dart`, para contas de verdade, e `exemplo.dart`. A leitura
 passa pelo servidor porque a chave da Steam não pode vir dentro do aplicativo nem
 entrar neste repositório. O app guarda só a sessão que o servidor entrega, no
 armazenamento seguro do celular.
+
+## Avisos
+
+Não há servidor mandando notificação. O próprio celular lê a conta quando o app abre
+e, com ele fechado, a cada 3 horas mais ou menos (`ronda`, em `lib/main.dart`). Ele
+compara com a leitura anterior e avisa do que mudou. O Android escolhe a hora exata e
+pode atrasar para poupar bateria. Alguns celulares param essas rondas se a economia
+de bateria estiver ligada para o app.
+
+- **Conquista:** as que chegaram depois da última já vista, nos últimos cinco jogos
+  abertos.
+- **Nível:** só quando passa do maior nível já avisado.
+- **Promoção:** quando o jogo entra em promoção ou fica ainda mais barato. Na primeira
+  leitura da conta, as que já estão valendo vêm juntas em um aviso só.
+
+As regras ficam em `lib/dados/novidades.dart`. O texto aparece também com a tela
+bloqueada, então nada de dados pessoais nele.
 
 ## Regra do nível
 

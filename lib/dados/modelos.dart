@@ -238,11 +238,19 @@ class Jogo {
 
 @immutable
 class ConquistaRecente {
-  const ConquistaRecente(this.conquista, this.jogo, this.plataforma);
+  const ConquistaRecente(
+    this.conquista,
+    this.jogo,
+    this.plataforma, {
+    this.ganhaEm,
+  });
 
   final Conquista conquista;
   final String jogo;
   final Plataforma plataforma;
+
+  /// Sem ela, a conquista nunca vira aviso.
+  final DateTime? ganhaEm;
 }
 
 /// Sugestão de conquistas que compensa tentar agora em um jogo.

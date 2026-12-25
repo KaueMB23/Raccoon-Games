@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'amizades.dart';
+import 'avisos.dart';
 import 'feitos.dart';
 import 'gaveta.dart';
 import 'jogos_a_mao.dart';
@@ -12,14 +13,18 @@ import 'repositorio.dart';
 
 /// Dados carregados mais o que a pessoa muda usando o app.
 class EstadoDoApp extends ChangeNotifier {
-  EstadoDoApp(this._repositorio, {this._gaveta}) {
+  EstadoDoApp(this._repositorio, {this._gaveta, this.avisos}) {
     amizades.addListener(notifyListeners);
+    avisos?.addListener(notifyListeners);
   }
 
   final Repositorio _repositorio;
 
   /// Sem ela, o que a pessoa faz no app some ao fechar.
   final Gaveta? _gaveta;
+
+  /// Nulo com os dados de exemplo, que não mudam nunca.
+  final Avisos? avisos;
 
   /// As outras pessoas. Quando elas mudam, as telas também se redesenham.
   late final amizades = Amizades(_repositorio);
@@ -50,9 +55,6 @@ class EstadoDoApp extends ChangeNotifier {
 
   /// Muda ao sair da conta.
   int _saidas = 0;
-
-  bool _avisarPromocao = true;
-  bool _avisarNivel = true;
 
   static EstadoDoApp of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<EscopoDoEstado>()!.notifier!;
@@ -104,6 +106,7 @@ class EstadoDoApp extends ChangeNotifier {
       _receber(biblioteca);
       _carregou = true;
       _erro = null;
+      if (avisos?.receber(biblioteca) case final avisando?) unawaited(avisando);
     } on ErroDeDados catch (erro) {
       if (leitura != _leitura) return;
       _erro = erro;
@@ -249,6 +252,7 @@ class EstadoDoApp extends ChangeNotifier {
     _copia = Copia.nunca;
     _porNaGaveta();
     amizades.esquecer();
+    if (avisos?.esquecer() case final esquecendo?) unawaited(esquecendo);
     await _repositorio.sair();
   }
 
@@ -394,18 +398,6 @@ class EstadoDoApp extends ChangeNotifier {
           : conta;
     }
     return null;
-  }
-
-  bool get avisarPromocao => _avisarPromocao;
-  set avisarPromocao(bool valor) {
-    _avisarPromocao = valor;
-    notifyListeners();
-  }
-
-  bool get avisarNivel => _avisarNivel;
-  set avisarNivel(bool valor) {
-    _avisarNivel = valor;
-    notifyListeners();
   }
 }
 

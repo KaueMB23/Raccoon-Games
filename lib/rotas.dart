@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dados/estado.dart';
 import 'dados/modelos.dart';
+import 'dados/novidades.dart';
 import 'telas/adicionar_jogo.dart';
 import 'telas/amigos.dart';
 import 'telas/boas_vindas.dart';
@@ -33,6 +34,14 @@ abstract final class Rotas {
 
   /// A tela dos amigos com o teclado já aberto para buscar.
   static const adicionarAmigo = '$amigos?buscar=1';
+
+  /// Onde a pessoa vê do que fala um aviso. São telas que abrem antes de os dados
+  /// chegarem, porque o toque pode ter acabado de abrir o app.
+  static String doAviso(TipoDeAviso tipo) => switch (tipo) {
+    TipoDeAviso.conquista => inicio,
+    TipoDeAviso.nivel => nivel,
+    TipoDeAviso.promocao => desejos,
+  };
 
   static String pessoa(String id) => '$amigos/$id';
 

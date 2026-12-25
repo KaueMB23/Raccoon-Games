@@ -269,6 +269,9 @@ Biblioteca bibliotecaDaSteam(Map conta, List desejos, DateTime agora) =>
             _conquista(recente),
             recente['jogo'] as String,
             Plataforma.steam,
+            ganhaEm: DateTime.fromMillisecondsSinceEpoch(
+              (recente['ganhaEm'] as int) * 1000,
+            ),
           ),
       ],
       cacadas: [

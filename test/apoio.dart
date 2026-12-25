@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:raccoon_games/app.dart';
 import 'package:raccoon_games/dados/atualizacao.dart';
+import 'package:raccoon_games/dados/avisos.dart';
 import 'package:raccoon_games/dados/estado.dart';
 import 'package:raccoon_games/dados/exemplo.dart';
 import 'package:raccoon_games/dados/gaveta.dart';
+import 'package:raccoon_games/dados/novidades.dart';
 import 'package:raccoon_games/dados/repositorio.dart';
 
 import 'github_falso.dart';
@@ -24,6 +26,8 @@ Future<EstadoDoApp> abrirApp(
   Repositorio? repositorio,
   Atualizador? atualizador,
   Gaveta? gaveta,
+  Avisos? avisos,
+  TipoDeAviso? avisoTocado,
   bool jaEntrou = true,
   Size tela = const Size(390, 844),
   double letra = 1,
@@ -38,6 +42,7 @@ Future<EstadoDoApp> abrirApp(
   final estado = EstadoDoApp(
     repositorio ?? RepositorioExemplo(),
     gaveta: gaveta,
+    avisos: avisos,
   );
   await estado.abrir();
   await tester.pumpWidget(
@@ -46,6 +51,7 @@ Future<EstadoDoApp> abrirApp(
       atualizador: atualizador ?? GitHubFalso().atualizador(),
       jaEntrou: jaEntrou,
       aoEntrarOuSair: aoEntrarOuSair ?? (_) {},
+      avisoTocado: avisoTocado,
     ),
   );
   await tester.pumpAndSettle();
