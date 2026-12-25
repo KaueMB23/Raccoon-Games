@@ -11,6 +11,7 @@ import 'feitos.dart';
 import 'formatos.dart';
 import 'jogos_a_mao.dart';
 import 'modelos.dart';
+import 'nivel.dart';
 import 'repositorio.dart';
 
 /// Abre uma página fora do app e devolve o endereço que o trouxe de volta.
@@ -116,12 +117,14 @@ class RepositorioSteam implements Repositorio {
       : null;
 
   @override
-  Future<Feitos?> lerFeitos() async {
-    final {'dados': Map? dados} =
-        await _pedirDaConta('GET', '/guardado') as Map;
-    if (dados == null) return null;
+  Future<({Feitos? feitos, Situacao situacao})> lerFeitos() async {
+    final guardado = await _pedirDaConta('GET', '/guardado') as Map;
+    final dados = guardado['dados'] as Map?;
     try {
-      return Feitos.deJson(dados);
+      return (
+        feitos: dados == null ? null : Feitos.deJson(dados),
+        situacao: _situacao(guardado),
+      );
     } on Object {
       // Uma versão mais nova do app pode ter guardado de outro jeito.
       throw const ErroDeDados(
@@ -131,8 +134,62 @@ class RepositorioSteam implements Repositorio {
   }
 
   @override
-  Future<void> guardarFeitos(Feitos feitos) =>
-      _pedirDaConta('PUT', '/guardado', corpo: feitos.paraJson());
+  Future<Situacao> guardarFeitos(Feitos feitos) async => _situacao(
+    // Com "reviews", o servidor também mostra as reviews para os outros.
+    await _pedirDaConta(
+      'PUT',
+      '/guardado',
+      busca: {'reviews': '1'},
+      corpo: feitos.paraJson(),
+    ) as Map,
+  );
+
+  @override
+  Future<PaginaDeReviews> reviews({String jogo = '', int pular = 0}) async {
+    final pagina = await _pedirDaConta(
+      'GET',
+      '/reviews',
+      busca: {if (jogo.isNotEmpty) 'jogo': jogo, 'pular': '$pular'},
+    ) as Map;
+    return PaginaDeReviews(
+      reviews: [
+        for (final review in pagina['reviews'] as List) _review(review as Map),
+      ],
+      temMais: pagina['temMais'] as bool,
+      media: (pagina['media'] as num?)?.toDouble(),
+      quantas: pagina['quantas'] as int? ?? 0,
+    );
+  }
+
+  @override
+  Future<void> acharUtil(String review, {required bool util}) =>
+      _pedirDaConta(util ? 'PUT' : 'DELETE', '/reviews/$review/util');
+
+  @override
+  Future<void> denunciar(String review, MotivoDaDenuncia motivo) =>
+      _pedirDaConta(
+        'PUT',
+        '/reviews/$review/denuncia',
+        corpo: {'motivo': motivo.name},
+      );
+
+  @override
+  Future<List<Denuncia>> denuncias() async => [
+    for (final denuncia in await _pedirDaConta('GET', '/denuncias') as List)
+      Denuncia(
+        _review(denuncia['review'] as Map),
+        motivos: {
+          for (final motivo in MotivoDaDenuncia.values)
+            if (denuncia['motivos'][motivo.name] case final int quantas)
+              motivo: quantas,
+        },
+        tirada: denuncia['tirada'] as bool,
+      ),
+  ];
+
+  @override
+  Future<void> julgar(String review, {required bool tirar}) =>
+      _pedirDaConta('PUT', '/denuncias/$review', corpo: {'tirar': tirar});
 
   @override
   Future<Circulo> amigos() async {
@@ -255,6 +312,7 @@ Biblioteca bibliotecaDaSteam(Map conta, List desejos, DateTime agora) =>
       perfil: Perfil(
         nome: conta['perfil']['nome'] as String,
         foto: conta['perfil']['foto'] as String?,
+        criador: conta['perfil']['criador'] == true,
         pontosPorPlataforma: {Plataforma.steam: conta['pontos'] as int},
         pontosAcimaDoLimite: conta['pontosAcimaDoLimite'] as int,
         conquistasPorRaridade: {
@@ -269,6 +327,9 @@ Biblioteca bibliotecaDaSteam(Map conta, List desejos, DateTime agora) =>
             _conquista(recente),
             recente['jogo'] as String,
             Plataforma.steam,
+            ganhaEm: DateTime.fromMillisecondsSinceEpoch(
+              (recente['ganhaEm'] as int) * 1000,
+            ),
           ),
       ],
       cacadas: [
@@ -311,6 +372,47 @@ Pessoa _pessoa(Map pessoa) => Pessoa(
   mostraJogos: pessoa['mostraJogos'] as bool,
 );
 
+Situacao _situacao(Map guardado) => (
+  publicado: guardado['publicado'] == true,
+  foraDoAr: {
+    // O servidor pode demorar uns minutos a mais que o app para atualizar.
+    ...(guardado['foraDoAr'] as List? ?? const []).cast<String>(),
+  },
+);
+
+Review _review(Map review) {
+  final {
+    'id': String id,
+    'nome': String nome,
+    'foto': String? foto,
+    'pontos': int pontos,
+  } = review['autor'] as Map;
+  return Review(
+    id: review['id'] as String,
+    idDoAutor: id,
+    autor: nome,
+    fotoDoAutor: foto,
+    nivelDoAutor: Nivel.dosPontos(pontos).numero,
+    jogo: review['jogo'] as String,
+    capa: review['capa'] as String?,
+    plataforma: Plataforma.values.byName(review['plataforma'] as String),
+    horas: _horas(review['minutos'] as int?),
+    ganhas: review['ganhas'] as int?,
+    total: review['total'] as int?,
+    nota: review['nota'] as int,
+    texto: review['texto'] as String,
+    spoiler: review['spoiler'] as bool,
+    destaque: review['destaque'] as bool,
+    uteis: review['uteis'] as int,
+    acheiUtil: review['acheiUtil'] as bool,
+    escrita: DateTime.fromMillisecondsSinceEpoch(review['escrita'] as int),
+  );
+}
+
+/// Nulas quando a pessoa nunca jogou ou a Steam não informou.
+int? _horas(int? minutos) =>
+    minutos == null || minutos == 0 ? null : minutos ~/ 60;
+
 /// Lê a resposta de /pessoas/{id}/jogos: os da Steam e os adicionados à mão.
 List<Jogo> _jogosDeOutra(Map resposta) {
   final jogos = [
@@ -334,11 +436,10 @@ List<Jogo> _jogosDeOutra(Map resposta) {
 /// Os jogos de outra pessoa vêm só com o número de conquistas, em [ganhas].
 Jogo _jogo(Map jogo, {int? ganhas}) {
   final conquistas = _conquistas(jogo['conquistas'] ?? const []);
-  final minutos = jogo['minutos'] as int;
   return Jogo(
     id: '${jogo['id']}',
     nome: jogo['nome'] as String,
-    horas: minutos == 0 ? null : minutos ~/ 60,
+    horas: _horas(jogo['minutos'] as int),
     capa: jogo['capa'] as String?,
     edicoes: [
       Edicao(

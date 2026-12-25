@@ -21,6 +21,9 @@ const _rotulos = [
   'Obra-prima',
 ];
 
+/// O mesmo limite do servidor, em servidor/src/guardado.ts.
+const _letras = 4000;
+
 class TelaEscreverReview extends StatefulWidget {
   const TelaEscreverReview({super.key, this.jogo});
 
@@ -37,7 +40,7 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
   int _nota = 0;
   bool _spoiler = false;
   bool _destaque = false;
-  bool _publicada = false;
+  Review? _publicada;
   bool _iniciada = false;
 
   @override
@@ -99,24 +102,23 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
     final estado = EstadoDoApp.of(context);
     final progresso = jogo!.edicaoPrincipal.progresso;
     final comConquistas = progresso != null && !progresso.semConquistas;
-    estado.publicarReview(
-      Review(
-        autor: estado.perfil.nome,
-        nivelDoAutor: estado.nivel.numero,
-        jogo: jogo.nome,
-        capa: jogo.capa,
-        plataforma: jogo.edicaoPrincipal.plataforma,
-        horas: jogo.horas,
-        ganhas: comConquistas ? progresso.ganhas : null,
-        total: comConquistas ? progresso.total : null,
-        nota: _nota,
-        texto: texto,
-        minha: true,
-        spoiler: _spoiler,
-        destaque: _destaque,
-      ),
+    final review = Review(
+      autor: estado.perfil.nome,
+      nivelDoAutor: estado.nivel.numero,
+      jogo: jogo.nome,
+      capa: jogo.capa,
+      plataforma: jogo.edicaoPrincipal.plataforma,
+      horas: jogo.horas,
+      ganhas: comConquistas ? progresso.ganhas : null,
+      total: comConquistas ? progresso.total : null,
+      nota: _nota,
+      texto: texto,
+      minha: true,
+      spoiler: _spoiler,
+      destaque: _destaque,
     );
-    setState(() => _publicada = true);
+    estado.publicarReview(review);
+    setState(() => _publicada = review);
   }
 
   void _apagar(Review review) {
@@ -132,7 +134,7 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
 
   @override
   Widget build(BuildContext context) {
-    if (_publicada) return _Publicada(destaque: _destaque);
+    if (_publicada case final review?) return _Publicada(review);
     final anterior = switch (_jogo) {
       final jogo? => EstadoDoApp.of(context).minhaReviewDe(jogo),
       null => null,
@@ -168,6 +170,7 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
           controlador: _texto,
           dica: 'Conte o que vale a pena e o que não vale',
           linhas: 5,
+          limite: _letras,
         ),
         const SizedBox(height: 4),
         LinhaDeMarcar(
@@ -198,6 +201,14 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
           ),
         ],
         const SizedBox(height: 10),
+        Text(
+          EstadoDoApp.of(context).temConta
+              ? 'Todo mundo no app vê a review, com seu nome, sua foto, seu '
+                    'nível, suas horas e suas conquistas no jogo.'
+              : 'Sem a Steam ligada, a review fica só neste celular.',
+          style: Textos.pequeno,
+        ),
+        const SizedBox(height: 12),
         Pilula.larga(aoTocar: _publicar, child: const Text('Publicar review')),
         if (anterior != null) ...[
           const SizedBox(height: 6),
@@ -340,28 +351,54 @@ class _NotaEmPatas extends StatelessWidget {
 }
 
 class _Publicada extends StatelessWidget {
-  const _Publicada({required this.destaque});
+  const _Publicada(this.review);
 
-  final bool destaque;
+  final Review review;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) {
+    final estado = EstadoDoApp.of(context);
+    final (titulo, texto) = switch (estado.publicacao) {
+      Publicacao.noAr when estado.foraDoAr(review.jogo) => (
+        'Review guardada',
+        'Só você a vê. Sua review deste jogo saiu do ar depois de uma '
+            'denúncia, e quem criou o app decide se ela volta.',
+      ),
+      Publicacao.noAr => (
+        'Review publicada',
+        review.destaque
+            ? 'Ela já aparece em destaque para todo mundo na aba Reviews.'
+            : 'Ela já aparece para todo mundo na aba Reviews.',
+      ),
+      Publicacao.aCaminho => (
+        'Publicando a review',
+        'Só falta o servidor confirmar.',
+      ),
+      Publicacao.falhou => (
+        'Review guardada',
+        'Não deu para publicar agora. O app tenta de novo na próxima vez que '
+            'atualizar.',
+      ),
+      Publicacao.semConta => (
+        'Review guardada',
+        'Por enquanto ela está só neste celular. Entre com a Steam para todo '
+            'mundo ver.',
+      ),
+    };
+    return _pagina(context, titulo, texto);
+  }
+
+  Widget _pagina(BuildContext context, String titulo, String texto) => Center(
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(margemDaTela),
       child: Column(
         children: [
           Icone(Icones.pata, tamanho: 96, cor: Cores.dourado),
           const SizedBox(height: 20),
-          Text(
-            'Review publicada',
-            textAlign: TextAlign.center,
-            style: Textos.titulo,
-          ),
+          Text(titulo, textAlign: TextAlign.center, style: Textos.titulo),
           const SizedBox(height: 8),
           Text(
-            destaque
-                ? 'Ela já aparece em destaque na aba Reviews.'
-                : 'Ela já aparece na aba Reviews.',
+            texto,
             textAlign: TextAlign.center,
             style: Textos.corpo.copyWith(color: Cores.textoSuave),
           ),

@@ -118,7 +118,7 @@ void main() {
       expect(estado.jogos, hasLength(4));
       expect(estado.jogos.first.id, id);
       expect(estado.jogo('10')!.estaEm(Plataforma.playstation), isTrue);
-      expect(estado.reviews.single.texto, 'Miau.');
+      expect(estado.reviews().single.texto, 'Miau.');
       // O jogo da Steam continua na lista ao tirar a edição à mão.
       estado.removerAMao(estado.jogo('10')!, Plataforma.playstation);
       expect(estado.jogo('10')!.edicoes, hasLength(1));

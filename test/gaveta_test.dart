@@ -69,7 +69,7 @@ void main() {
     expect(gato.estaEm(Plataforma.playstation), isTrue);
     expect(gato.edicaoPrincipal.progresso!.ganhas, 4);
 
-    final review = depois.reviews.single;
+    final review = depois.reviews().single;
     expect(review.minha, isTrue);
     expect(
       (review.texto, review.nota, review.spoiler, review.destaque),
@@ -90,12 +90,12 @@ void main() {
       ..publicarReview(_review);
     antes
       ..removerAMao(antes.jogos.first, Plataforma.epic)
-      ..apagarReview(antes.reviews.single);
+      ..apagarReview(antes.reviews().single);
 
     final depois = await abrir();
     expect(depois.jogos.first.nome, 'Fica');
     expect(depois.jogos, hasLength(4));
-    expect(depois.reviews, isEmpty);
+    expect(depois.reviews(), isEmpty);
   });
 
   test('o que a pessoa fez volta em outro celular', () async {
@@ -107,18 +107,18 @@ void main() {
     trocarDeCelular();
     final novo = await abrir();
     expect(novo.jogos.first.nome, 'Da Epic');
-    expect(novo.reviews.single.texto, _review.texto);
+    expect(novo.reviews().single.texto, _review.texto);
     expect(novo.copiaEmDia, isTrue);
 
     // O que se apaga em um celular some do outro.
     novo
       ..removerAMao(novo.jogos.first, Plataforma.epic)
-      ..apagarReview(novo.reviews.single);
+      ..apagarReview(novo.reviews().single);
     await pumpEventQueue();
     trocarDeCelular();
     final outro = await abrir();
     expect(outro.jogos, hasLength(3));
-    expect(outro.reviews, isEmpty);
+    expect(outro.reviews(), isEmpty);
   });
 
   test('sem internet, a mudança fica no celular e vai depois', () async {
@@ -165,13 +165,13 @@ void main() {
     final daConta = servidor.guardado;
     await estado.sair();
     expect(estado.jogos, isEmpty);
-    expect(estado.reviews, isEmpty);
+    expect(estado.reviews(), isEmpty);
     expect((await abrir(contaLigada: false)).jogos, isEmpty);
 
     servidor = ServidorFalso()..guardado = daConta;
     final deVolta = await abrir();
     expect(deVolta.jogos.first.nome, 'Da Epic');
-    expect(deVolta.reviews, hasLength(1));
+    expect(deVolta.reviews(), hasLength(1));
   });
 
   test('sair sem ter conseguido guardar na conta não perde nada', () async {
@@ -207,9 +207,10 @@ void main() {
   });
 
   testWidgets('apagar a própria review, com volta atrás', (tester) async {
+    servidor.reviews.clear();
     final estado = await abrirApp(
       tester,
-      repositorio: ServidorFalso().repositorio,
+      repositorio: servidor.repositorio,
       gaveta: Gaveta(SharedPreferencesAsync()),
     );
     estado.publicarReview(_review);
@@ -233,6 +234,6 @@ void main() {
     await apagar();
     await tester.pumpAndSettle(const Duration(seconds: 5));
     expect(find.text('Desfazer'), findsNothing);
-    expect(estado.reviews, isEmpty);
+    expect(estado.reviews(), isEmpty);
   });
 }

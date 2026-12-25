@@ -1,7 +1,7 @@
 name: raccoon_games
 description: "Raccoon Games: suas contas de jogos em um nível só"
 publish_to: 'none'
-version: 0.4.4+10
+version: 0.5.0+11
 
 environment:
   sdk: ^3.14.4
@@ -12,6 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_cache_manager: ^3.6.0
+  flutter_local_notifications: ^23.2.0
   flutter_secure_storage: ^11.2.0
   flutter_svg: ^2.6.0
   flutter_web_auth_2: ^6.1.0
@@ -22,6 +23,7 @@ dependencies:
   path_provider: ^2.1.7
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
+  workmanager: ^0.10.11
 
 dev_dependencies:
   flutter_test:

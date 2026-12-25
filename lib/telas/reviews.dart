@@ -2,13 +2,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
-import '../componentes/carimbo.dart';
-import '../componentes/fundos.dart';
+import '../componentes/cartao_da_review.dart';
 import '../componentes/icone.dart';
-import '../componentes/imagem.dart';
+import '../componentes/ligar_steam.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
-import '../dados/modelos.dart';
 import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
@@ -36,16 +34,20 @@ class _TelaReviewsState extends State<TelaReviews> {
   @override
   Widget build(BuildContext context) {
     final estado = EstadoDoApp.of(context);
-    final meusJogos = {for (final jogo in estado.jogos) jogo.nome};
+    final outras = estado.reviewsDosOutros();
+    final meusJogos = {for (final jogo in estado.jogos) paraBusca(jogo.nome)};
     final reviews = [
-      for (final review in estado.reviews)
+      for (final review in estado.reviews())
         if (switch (_quais) {
           _Quais.todas => true,
-          _Quais.meusJogos => meusJogos.contains(review.jogo),
+          _Quais.meusJogos => meusJogos.contains(paraBusca(review.jogo)),
           _Quais.minhas => review.minha,
         })
           review,
     ];
+    final soMinhas = _quais == _Quais.minhas;
+    final faltaLer =
+        estado.temConta && !soMinhas && (!outras.carregou || outras.temMais);
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -75,11 +77,22 @@ class _TelaReviewsState extends State<TelaReviews> {
             ],
           ),
           const SizedBox(height: 12),
-          if (reviews.isEmpty)
+          if (!estado.temConta && !soMinhas) ...[
+            const ConviteDaSteam(
+              'Leia as reviews de todo mundo e mostre as suas.',
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (estado.denuncias.isNotEmpty) const _AvisoDasDenuncias(),
+          if (estado.temConta) const _AvisoDasMinhas(),
+          if (reviews.isEmpty && !faltaLer && (soMinhas || estado.temConta))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 40),
               child: Text(
-                'Nenhuma review por aqui ainda. Que tal escrever a primeira?',
+                soMinhas
+                    ? 'Você ainda não escreveu nenhuma review.'
+                    : 'Nenhuma review por aqui ainda. Que tal escrever a '
+                          'primeira?',
                 textAlign: TextAlign.center,
                 style: Textos.corpo.copyWith(color: Cores.textoSuave),
               ),
@@ -87,295 +100,110 @@ class _TelaReviewsState extends State<TelaReviews> {
           for (final review in reviews)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _CartaoDaReview(
-                review,
-                key: ValueKey((review.autor, review.jogo)),
-              ),
+              child: CartaoDaReview(review),
             ),
+          if (estado.temConta && !soMinhas) FimDasReviews(outras),
         ],
       ),
     );
   }
 }
 
-class _CartaoDaReview extends StatelessWidget {
-  const _CartaoDaReview(this.review, {super.key});
-
-  final Review review;
+/// Só para quem criou o app, quando há alguma review denunciada.
+class _AvisoDasDenuncias extends StatelessWidget {
+  const _AvisoDasDenuncias();
 
   @override
   Widget build(BuildContext context) {
-    final destaque = review.destaque;
-    final suave = destaque ? Cores.textoSobreXadrez : Cores.textoSuave;
-    return Cartao(
-      raio: 18,
-      cor: destaque ? Cores.xadrezEscuro : Cores.cartao,
-      borda: destaque ? Cores.dourado : Cores.contorno,
-      fundo: destaque ? const Xadrez() : null,
-      padding: const EdgeInsets.fromLTRB(12, 11, 12, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final paraVer = EstadoDoApp.of(context).denuncias
+        .where((d) => !d.tirada)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        button: true,
+        child: Cartao(
+          raio: 18,
+          aoTocar: () => context.go(Rotas.denuncias),
+          child: Row(
             spacing: 12,
             children: [
+              Icone(
+                Icones.denunciar,
+                cor: paraVer > 0 ? Cores.dourado : Cores.textoSuave,
+              ),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Autor(review, corSuave: suave),
-                    const SizedBox(height: 9),
-                    Text(review.jogo, style: Textos.nomeDoJogo),
-                    const SizedBox(height: 3),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        NomeDaPlataforma(review.plataforma, cor: suave),
-                        if (review.horas case final horas?)
-                          Text(
-                            tempoDeJogo(horas),
-                            style: Textos.pequeno.copyWith(color: suave),
-                          ),
-                        if ((review.ganhas, review.total) case (
-                          final ganhas?,
-                          final total?,
-                        ))
-                          Text(
-                            '$ganhas de $total conquistas',
-                            style: Textos.pequeno.copyWith(
-                              color: review.casoEncerrado
-                                  ? Cores.dourado
-                                  : suave,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                child: Text(switch (paraVer) {
+                  0 => 'Reviews que saíram do ar',
+                  1 => '1 review denunciada para olhar',
+                  _ => '$paraVer reviews denunciadas para olhar',
+                }, style: Textos.corpoForte),
               ),
-              Stack(
-                alignment: Alignment.topRight,
-                children: [
-                  Capa(review.capa, nome: review.jogo, largura: 60, altura: 80),
-                  if (review.casoEncerrado)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 60),
-                      child: CarimboCasoEncerrado(),
-                    ),
-                ],
-              ),
+              Icone(Icones.avancar, tamanho: 22, cor: Cores.textoSuave),
             ],
           ),
-          const SizedBox(height: 8),
-          _TextoDaReview(review),
-          Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Patas(
-                    review.nota,
-                    vazia: destaque ? Cores.caudaVazia : Cores.linha,
-                  ),
-                ),
-              ),
-              if (review.minha) _Editar(review) else _Util(review),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _Autor extends StatelessWidget {
-  const _Autor(this.review, {required this.corSuave});
-
-  final Review review;
-  final Color corSuave;
-
-  static const _cores = [
-    Color(0xFF2F6F75),
-    Color(0xFF8D6CD0),
-    Color(0xFF5D4244),
-  ];
-
-  /// Cada nome fica sempre com a mesma cor.
-  Color get _cor =>
-      _cores[review.autor.runes.reduce((a, b) => a + b) % _cores.length];
-
-  @override
-  Widget build(BuildContext context) {
-    final destaque = review.destaque;
-    final nivel = review.nivelDoAutor;
-    return Row(
-      spacing: 10,
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: _cor,
-            border: Border.all(
-              width: larguraContorno,
-              color: destaque ? Cores.dourado : Cores.contorno,
-            ),
-          ),
-          child: review.minha
-              ? ClipOval(
-                  child: SizedBox.expand(
-                    child: FotoDoPerfil(EstadoDoApp.of(context).perfil.foto),
-                  ),
-                )
-              : ExcludeSemantics(
-                  child: Text(
-                    review.autor.characters.first,
-                    textScaler: TextScaler.noScaling,
-                    style: Textos.corpo.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                destaque ? 'Review do Raccoon' : review.autor,
-                style: destaque
-                    ? Textos.nomeDoJogo.copyWith(
-                        color: Cores.dourado,
-                        fontWeight: FontWeight.w800,
-                      )
-                    : Textos.corpo.copyWith(
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
-                      ),
-              ),
-              Text(
-                destaque ? 'Criador do app, nível $nivel' : 'Nível $nivel',
-                style: Textos.pequeno.copyWith(color: corSuave),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Reviews com spoiler só abrem depois de um toque.
-class _TextoDaReview extends StatefulWidget {
-  const _TextoDaReview(this.review);
-
-  final Review review;
-
-  @override
-  State<_TextoDaReview> createState() => _TextoDaReviewState();
-}
-
-class _TextoDaReviewState extends State<_TextoDaReview> {
-  bool _aberta = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.review.spoiler && !_aberta) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: Pilula(
-          cor: Cores.linha,
-          corDoTexto: Cores.texto,
-          tamanhoDoTexto: 14,
-          peso: FontWeight.w600,
-          aoTocar: () => setState(() => _aberta = true),
-          child: const Text('Tem spoiler. Tocar para ler'),
-        ),
-      );
-    }
-    return Text(
-      widget.review.texto,
-      style: Textos.corpo.copyWith(fontSize: 15),
-    );
-  }
-}
-
-class _Editar extends StatelessWidget {
-  const _Editar(this.review);
-
-  final Review review;
-
-  @override
-  Widget build(BuildContext context) {
-    final jogo = EstadoDoApp.of(context).jogos
-        .where((j) => j.nome == review.jogo)
-        .firstOrNull;
-    // O jogo pode ter saído da lista depois da review.
-    if (jogo == null) return const SizedBox(height: alturaDeToque);
-    return _AcaoDaReview(
-      texto: 'Editar',
-      sublinhado: true,
-      aoTocar: () => context.go(Rotas.escrever(jogo.id)),
-    );
-  }
-}
-
-class _Util extends StatelessWidget {
-  const _Util(this.review);
-
-  final Review review;
+/// Aparece quando alguma review da pessoa ainda não está à vista dos outros.
+class _AvisoDasMinhas extends StatelessWidget {
+  const _AvisoDasMinhas();
 
   @override
   Widget build(BuildContext context) {
     final estado = EstadoDoApp.of(context);
-    final marcada = estado.achouUtil(review);
-    return _AcaoDaReview(
-      texto: 'Útil, ${review.uteis + (marcada ? 1 : 0)}',
-      cor: marcada ? Cores.dourado : Cores.texto,
-      ligada: marcada,
-      aoTocar: () => estado.alternarUtil(review),
-    );
-  }
-}
-
-class _AcaoDaReview extends StatelessWidget {
-  const _AcaoDaReview({
-    required this.texto,
-    required this.aoTocar,
-    this.cor = Cores.texto,
-    this.sublinhado = false,
-    this.ligada,
-  });
-
-  final String texto;
-  final VoidCallback aoTocar;
-  final Color cor;
-  final bool sublinhado;
-  final bool? ligada;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    toggled: ligada,
-    child: InkWell(
-      onTap: aoTocar,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        constraints: const BoxConstraints(
-          minHeight: alturaDeToque,
-          minWidth: alturaDeToque,
-        ),
-        alignment: Alignment.centerRight,
-        child: Text(
-          texto,
-          style: Textos.pequeno.copyWith(
-            color: cor,
-            fontWeight: FontWeight.w600,
-            decoration: sublinhado ? TextDecoration.underline : null,
+    final soMinhas = estado.reviewsSoMinhas;
+    if (soMinhas > 0) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Cartao(
+          raio: 18,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Agora todo mundo vê as reviews', style: Textos.secao),
+              const SizedBox(height: 6),
+              Text(
+                soMinhas == 1
+                    ? 'A que você escreveu antes desta versão continua só com '
+                          'você, até você publicar.'
+                    : 'As $soMinhas que você escreveu antes desta versão '
+                          'continuam só com você, até você publicar.',
+                style: Textos.corpo.copyWith(color: Cores.textoSuave),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Vão junto seu nome, sua foto, seu nível, suas horas e suas '
+                'conquistas no jogo.',
+                style: Textos.pequeno,
+              ),
+              const SizedBox(height: 14),
+              Pilula.larga(
+                aoTocar: estado.publicarAsSoMinhas,
+                child: Text(
+                  soMinhas == 1 ? 'Publicar a minha' : 'Publicar as minhas',
+                ),
+              ),
+            ],
           ),
         ),
+      );
+    }
+    if (estado.publicacao != Publicacao.falhou ||
+        !estado.reviews().any((r) => r.minha)) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        'Suas últimas mudanças ainda não chegaram aos outros. Puxe a tela para '
+        'baixo para tentar de novo.',
+        style: Textos.pequeno,
       ),
-    ),
-  );
+    );
+  }
 }

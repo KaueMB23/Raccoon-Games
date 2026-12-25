@@ -27,11 +27,43 @@ class RepositorioExemplo implements Repositorio {
   @override
   Future<void> apagarConta() async {}
 
-  @override
-  Future<Feitos?> lerFeitos() async => null;
+  static const Situacao _situacao = (publicado: true, foraDoAr: {});
 
   @override
-  Future<void> guardarFeitos(Feitos feitos) async {}
+  Future<({Feitos? feitos, Situacao situacao})> lerFeitos() async =>
+      (feitos: Feitos(reviews: [_minhaReview]), situacao: _situacao);
+
+  @override
+  Future<Situacao> guardarFeitos(Feitos feitos) async => _situacao;
+
+  @override
+  Future<PaginaDeReviews> reviews({String jogo = '', int pular = 0}) async {
+    bool doJogo(Review review) =>
+        jogo.isEmpty || paraBusca(review.jogo) == paraBusca(jogo);
+    final notas = [
+      for (final review in [_minhaReview, ..._dosOutros])
+        if (doJogo(review)) review.nota,
+    ];
+    return PaginaDeReviews(
+      reviews: _dosOutros.where(doJogo).toList(),
+      media: notas.isEmpty
+          ? null
+          : notas.reduce((a, b) => a + b) / notas.length,
+      quantas: notas.length,
+    );
+  }
+
+  @override
+  Future<void> acharUtil(String review, {required bool util}) async {}
+
+  @override
+  Future<void> denunciar(String review, MotivoDaDenuncia motivo) async {}
+
+  @override
+  Future<List<Denuncia>> denuncias() async => const [];
+
+  @override
+  Future<void> julgar(String review, {required bool tirar}) async {}
 
   @override
   Future<Circulo> amigos() async => Circulo(
@@ -140,7 +172,6 @@ final _jogos = [
     horas: 42,
     capa: _capa('beco'),
     cena: _capa('beco_cena'),
-    nota: 4.2,
     edicoes: const [
       Edicao(
         Plataforma.steam,
@@ -193,7 +224,6 @@ final _jogos = [
     ),
     horas: 18,
     capa: _capa('kart'),
-    nota: 4,
     edicoes: const [
       Edicao(
         Plataforma.xbox,
@@ -224,7 +254,6 @@ final _jogos = [
     ),
     capa: _capa('orbita'),
     cena: _capa('orbita_cena'),
-    nota: 4.6,
     edicoes: const [Edicao.aMao(Plataforma.playstation)],
   ),
   Jogo(
@@ -391,56 +420,65 @@ final _biblioteca = Biblioteca(
       ],
     ),
   ],
-  reviews: [
-    Review(
-      autor: 'Raccoon',
-      nivelDoAutor: 27,
-      jogo: 'Noite no Beco',
-      capa: _capa('beco'),
-      plataforma: Plataforma.steam,
-      horas: 42,
-      ganhas: 27,
-      total: 30,
-      nota: 5,
-      texto:
-          'O beco muda a cada noite e nunca cansa. As conquistas de '
-          'furtividade são difíceis, mas justas.',
-      minha: true,
-      destaque: true,
-    ),
-    Review(
-      autor: 'Bia',
-      nivelDoAutor: 34,
-      jogo: 'Kart do Mangue',
-      capa: _capa('kart'),
-      plataforma: Plataforma.xbox,
-      horas: 38,
-      ganhas: 40,
-      total: 40,
-      nota: 4,
-      texto:
-          'Ótimo para jogar com amigos no sofá. Faltou mais pista, mas a '
-          'chuva muda tudo.',
-      uteis: 24,
-    ),
-    Review(
-      autor: 'Téo',
-      nivelDoAutor: 19,
-      jogo: 'Baralho Maldito',
-      capa: _capa('carta'),
-      plataforma: Plataforma.xbox,
-      horas: 12,
-      ganhas: 9,
-      total: 32,
-      nota: 3,
-      texto:
-          'As cartas são lindas e o começo prende. Depois do terceiro chefe '
-          'fica repetitivo.',
-      uteis: 9,
-    ),
-  ],
   contas: const [
     ContaLigada(Plataforma.steam, 'Atualizada há 5 minutos'),
     ContaLigada(Plataforma.xbox, 'Atualizada há 2 horas'),
   ],
 );
+
+final _minhaReview = Review(
+  autor: 'Raccoon',
+  nivelDoAutor: 27,
+  jogo: 'Noite no Beco',
+  capa: _capa('beco'),
+  plataforma: Plataforma.steam,
+  horas: 42,
+  ganhas: 27,
+  total: 30,
+  nota: 5,
+  texto:
+      'O beco muda a cada noite e nunca cansa. As conquistas de '
+      'furtividade são difíceis, mas justas.',
+  minha: true,
+  destaque: true,
+  escrita: DateTime(2026, 12, 20),
+);
+
+final _dosOutros = [
+  Review(
+    id: 'review-da-bia',
+    idDoAutor: 'bia',
+    autor: 'Bia',
+    nivelDoAutor: 34,
+    jogo: 'Kart do Mangue',
+    capa: _capa('kart'),
+    plataforma: Plataforma.xbox,
+    horas: 38,
+    ganhas: 40,
+    total: 40,
+    nota: 4,
+    texto:
+        'Ótimo para jogar com amigos no sofá. Faltou mais pista, mas a '
+        'chuva muda tudo.',
+    uteis: 24,
+    escrita: DateTime(2026, 12, 19),
+  ),
+  Review(
+    id: 'review-do-teo',
+    idDoAutor: 'teo',
+    autor: 'Téo',
+    nivelDoAutor: 19,
+    jogo: 'Baralho Maldito',
+    capa: _capa('carta'),
+    plataforma: Plataforma.xbox,
+    horas: 12,
+    ganhas: 9,
+    total: 32,
+    nota: 3,
+    texto:
+        'As cartas são lindas e o começo prende. Depois do terceiro chefe '
+        'fica repetitivo.',
+    uteis: 9,
+    escrita: DateTime(2026, 12, 18),
+  ),
+];

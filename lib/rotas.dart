@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dados/estado.dart';
 import 'dados/modelos.dart';
+import 'dados/novidades.dart';
 import 'telas/adicionar_jogo.dart';
 import 'telas/amigos.dart';
 import 'telas/boas_vindas.dart';
 import 'telas/casos_encerrados.dart';
+import 'telas/denuncias.dart';
 import 'telas/desejos.dart';
 import 'telas/detalhe_do_jogo.dart';
 import 'telas/escrever_review.dart';
@@ -19,6 +21,7 @@ import 'telas/moldura_das_abas.dart';
 import 'telas/perfil.dart';
 import 'telas/pessoa.dart';
 import 'telas/reviews.dart';
+import 'telas/reviews_do_jogo.dart';
 
 abstract final class Rotas {
   static const boasVindas = '/boas-vindas';
@@ -27,12 +30,21 @@ abstract final class Rotas {
   static const jogos = '/jogos';
   static const desejos = '/desejos';
   static const reviews = '/reviews';
+  static const denuncias = '/reviews/denuncias';
   static const perfil = '/perfil';
   static const casos = '/perfil/casos';
   static const amigos = '/perfil/amigos';
 
   /// A tela dos amigos com o teclado já aberto para buscar.
   static const adicionarAmigo = '$amigos?buscar=1';
+
+  /// Onde a pessoa vê do que fala um aviso. São telas que abrem antes de os dados
+  /// chegarem, porque o toque pode ter acabado de abrir o app.
+  static String doAviso(TipoDeAviso tipo) => switch (tipo) {
+    TipoDeAviso.conquista => inicio,
+    TipoDeAviso.nivel => nivel,
+    TipoDeAviso.promocao => desejos,
+  };
 
   static String pessoa(String id) => '$amigos/$id';
 
@@ -41,6 +53,15 @@ abstract final class Rotas {
   /// A página do jogo aberta pelos casos encerrados, para o voltar levar à
   /// lista deles.
   static String caso(String id) => '$casos/jogo/$id';
+
+  /// As reviews do jogo aberto em [pagina]. Ficam por cima dela, para o voltar
+  /// retornar ao jogo.
+  static String reviewsDoJogo(BuildContext pagina) =>
+      '${GoRouterState.of(pagina).matchedLocation}/reviews';
+
+  /// O perfil de quem escreveu uma das reviews de [pagina], por cima dela.
+  static String autor(BuildContext pagina, String id) =>
+      '${GoRouterState.of(pagina).matchedLocation}/pessoa/$id';
 
   /// Sem [plataforma], a pessoa escolhe na própria tela.
   static String adicionar([Plataforma? plataforma]) => Uri(
@@ -152,6 +173,11 @@ GoRouter criarRotas({
                           .jogo(rota.uri.queryParameters['jogo']),
                     ),
                   ),
+                  GoRoute(
+                    path: 'denuncias',
+                    builder: (_, _) => const TelaDenuncias(),
+                  ),
+                  _rotaDoAutor(),
                 ],
               ),
             ],
@@ -200,4 +226,16 @@ GoRoute _rotaDoJogo({required String seNaoExistir}) => GoRoute(
     return EstadoDoApp.ler(context).jogo(id) == null ? seNaoExistir : null;
   },
   builder: (_, rota) => TelaDetalheDoJogo(id: rota.pathParameters['id']!),
+  routes: [
+    GoRoute(
+      path: 'reviews',
+      builder: (_, rota) => TelaReviewsDoJogo(id: rota.pathParameters['id']!),
+      routes: [_rotaDoAutor()],
+    ),
+  ],
+);
+
+GoRoute _rotaDoAutor() => GoRoute(
+  path: 'pessoa/:pessoa',
+  builder: (_, rota) => TelaPessoa(id: rota.pathParameters['pessoa']!),
 );

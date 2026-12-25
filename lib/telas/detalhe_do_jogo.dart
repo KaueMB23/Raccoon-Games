@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,6 +108,8 @@ class TelaDetalheDoJogo extends StatelessWidget {
   }
 }
 
+/// A nota que todo mundo deu. Tocar abre as reviews do jogo ou, se ainda não há
+/// nenhuma, a tela de escrever.
 class _NotaDasReviews extends StatelessWidget {
   const _NotaDasReviews(this.jogo);
 
@@ -113,17 +117,29 @@ class _NotaDasReviews extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nota = jogo.nota;
+    final estado = EstadoDoApp.of(context);
+    final lista = estado.reviewsDosOutros(jogo.nome);
+    final quantas = max(lista.quantas, estado.reviews(jogo.nome).length);
+    // Antes de publicada, a da própria pessoa só conta aqui.
+    final nota = lista.media ?? estado.minhaReviewDe(jogo)?.nota.toDouble();
     final acao = Textos.corpo.copyWith(fontSize: 15);
     return Cartao(
       raio: 14,
-      aoTocar: () =>
-          context.go(nota == null ? Rotas.escrever(jogo.id) : Rotas.reviews),
+      aoTocar: () => context.go(
+        nota == null ? Rotas.escrever(jogo.id) : Rotas.reviewsDoJogo(context),
+      ),
       child: Row(
         spacing: 10,
         children: [
           if (nota == null)
-            Expanded(child: Text('Escrever a primeira review', style: acao))
+            Expanded(
+              child: Text(
+                lista.carregou
+                    ? 'Escrever a primeira review'
+                    : 'Escrever uma review',
+                style: acao,
+              ),
+            )
           else ...[
             Text(
               umaCasa(nota),
@@ -135,7 +151,7 @@ class _NotaDasReviews extends StatelessWidget {
             Patas(nota.round()),
             Expanded(
               child: Text(
-                'Ler reviews',
+                'Ler ${quantasReviews(quantas)}',
                 textAlign: TextAlign.right,
                 style: acao,
               ),
