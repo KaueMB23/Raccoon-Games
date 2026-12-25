@@ -46,3 +46,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Chave de assinatura: este repositório é público
+*.p12
+*.jks
+*.keystore
+senha.txt
+linhagem.bin
