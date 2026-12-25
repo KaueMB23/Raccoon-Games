@@ -252,6 +252,15 @@ class EstadoDoApp extends ChangeNotifier {
     await _repositorio.sair();
   }
 
+  /// Apaga do servidor e deste celular tudo o que é da pessoa. Se falhar, nada
+  /// muda.
+  Future<void> apagarConta() async {
+    await _repositorio.apagarConta();
+    // Para não sobrar aqui nem o que ainda não tinha ido para a conta.
+    _copia = Copia.emDia;
+    await sair();
+  }
+
   /// Busca a descrição e as conquistas que faltam de um jogo, uma vez só a cada
   /// atualização.
   Future<void> detalhar(String id) async {

@@ -12,6 +12,7 @@ class Amizades extends ChangeNotifier {
 
   /// Todo mundo que já apareceu, para a mudança em uma tela valer em todas.
   final _pessoas = <String, Pessoa>{};
+  List<Pessoa> _bloqueadas = const [];
   bool _carregou = false;
   bool _perfilPublico = false;
   ErroDeDados? _erro;
@@ -31,6 +32,9 @@ class Amizades extends ChangeNotifier {
   List<Pessoa> get pedidosRecebidos => _com(Relacao.recebido);
   List<Pessoa> get pedidosEnviados => _com(Relacao.enviado);
 
+  /// Quem esta pessoa bloqueou.
+  List<Pessoa> get bloqueadas => List.unmodifiable(_bloqueadas);
+
   List<Pessoa> _com(Relacao relacao) =>
       _pessoas.values.where((p) => p.relacao == relacao).toList()
         ..sort((a, b) => paraBusca(a.nome).compareTo(paraBusca(b.nome)));
@@ -48,6 +52,7 @@ class Amizades extends ChangeNotifier {
       // Quem não veio na resposta desfez a amizade ou recusou o pedido.
       _pessoas.updateAll((_, pessoa) => pessoa.semRelacao());
       _guardar(circulo.pessoas);
+      _bloqueadas = circulo.bloqueadas;
       _carregou = true;
       _erro = null;
     } on ErroDeDados catch (erro) {
@@ -74,6 +79,28 @@ class Amizades extends ChangeNotifier {
   Future<void> desfazer(Pessoa pessoa) =>
       _receberUma(_repositorio.desfazerAmizade(pessoa.id));
 
+  /// Desfaz a amizade, se houver. Os dois deixam de se achar no app.
+  Future<void> bloquear(Pessoa pessoa) async {
+    final conta = _conta;
+    await _repositorio.bloquear(pessoa.id);
+    if (conta != _conta) return;
+    _pessoas.remove(pessoa.id);
+    _bloqueadas = [..._bloqueadas, pessoa.semRelacao()];
+    notifyListeners();
+  }
+
+  /// Os dois voltam a se achar, mas a amizade não volta.
+  Future<void> desbloquear(Pessoa pessoa) async {
+    final conta = _conta;
+    await _repositorio.desbloquear(pessoa.id);
+    if (conta != _conta) return;
+    _bloqueadas = [
+      for (final outra in _bloqueadas)
+        if (outra.id != pessoa.id) outra,
+    ];
+    notifyListeners();
+  }
+
   Future<List<Jogo>> jogosDe(String id) => _repositorio.jogosDe(id);
 
   /// Muda na hora e volta atrás se o servidor não aceitar.
@@ -96,6 +123,7 @@ class Amizades extends ChangeNotifier {
   void esquecer() {
     _conta++;
     _pessoas.clear();
+    _bloqueadas = const [];
     _carregou = false;
     _perfilPublico = false;
     _erro = null;

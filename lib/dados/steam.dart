@@ -83,7 +83,22 @@ class RepositorioSteam implements Repositorio {
       base64Url.encode(bytes).replaceAll('=', '');
 
   @override
-  Future<void> sair() => _cofre.delete(key: _chaveDaSessao);
+  Future<void> sair() async {
+    final sessao = await _sessao();
+    await _cofre.delete(key: _chaveDaSessao);
+    if (sessao == null) return;
+    try {
+      await _pedirCom(sessao, 'DELETE', '/sessao');
+    } on ErroDeDados {
+      // Sem internet, a sessão já saiu do celular, que era o único a tê-la.
+    }
+  }
+
+  @override
+  Future<void> apagarConta() async {
+    await _pedirDaConta('DELETE', '/perfil');
+    await _cofre.delete(key: _chaveDaSessao);
+  }
 
   @override
   Future<Biblioteca> carregar() async {
@@ -126,6 +141,11 @@ class RepositorioSteam implements Repositorio {
       pessoas: [
         for (final pessoa in circulo['pessoas'] as List) _pessoa(pessoa as Map),
       ],
+      bloqueadas: [
+        // O servidor pode demorar uns minutos a mais que o app para atualizar.
+        for (final pessoa in circulo['bloqueados'] as List? ?? const [])
+          _pessoa(pessoa as Map),
+      ],
       perfilPublico: circulo['publico'] as bool,
     );
   }
@@ -157,6 +177,13 @@ class RepositorioSteam implements Repositorio {
       _pessoa(await _pedirDaConta('DELETE', '/amigos/$id') as Map);
 
   @override
+  Future<void> bloquear(String id) => _pedirDaConta('PUT', '/bloqueados/$id');
+
+  @override
+  Future<void> desbloquear(String id) =>
+      _pedirDaConta('DELETE', '/bloqueados/$id');
+
+  @override
   Future<void> mudarPerfilPublico(bool publico) =>
       _pedirDaConta('PUT', '/perfil', corpo: {'publico': publico});
 
@@ -173,6 +200,16 @@ class RepositorioSteam implements Repositorio {
         MotivoDoErro.semLogin,
       );
     }
+    return _pedirCom(sessao, metodo, caminho, busca: busca, corpo: corpo);
+  }
+
+  Future<Object?> _pedirCom(
+    String sessao,
+    String metodo,
+    String caminho, {
+    Map<String, String>? busca,
+    Object? corpo,
+  }) {
     final pedido = http.Request(
       metodo,
       _servidor.replace(path: caminho, queryParameters: busca),

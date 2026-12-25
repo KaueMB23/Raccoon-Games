@@ -21,10 +21,14 @@ fica desligado em `wrangler.jsonc`; só os erros são registrados.
 | `GET /pessoas?nome=` | Até 20 pessoas com esse pedaço no nome, sem ligar para acentos |
 | `GET /pessoas/{id}` | O perfil de uma pessoa |
 | `GET /pessoas/{id}/jogos` | Os jogos dela, com o progresso em cada um |
-| `GET /amigos` | Amigos, pedidos recebidos e enviados, e se o próprio perfil é público |
-| `PUT /amigos/{id}` | Pede amizade. Se a outra pessoa já tinha pedido, aceita |
+| `GET /amigos` | Amigos, pedidos recebidos e enviados, quem a pessoa bloqueou e se o próprio perfil é público |
+| `PUT /amigos/{id}` | Pede amizade, até 50 sem resposta. Se a outra pessoa já tinha pedido, aceita |
 | `DELETE /amigos/{id}` | Desfaz a amizade, recusa o pedido ou cancela o que enviou |
+| `PUT /bloqueados/{id}` | Bloqueia: desfaz a amizade, e um não acha mais o outro |
+| `DELETE /bloqueados/{id}` | Desbloqueia |
 | `PUT /perfil` | Recebe `{ publico }` |
+| `DELETE /perfil` | Apaga tudo o que é da pessoa e desconecta todos os celulares dela |
+| `DELETE /sessao` | Encerra só a sessão que fez o pedido |
 | `GET /guardado` | Devolve em `{ dados }` a cópia do que a pessoa fez no app |
 | `PUT /guardado` | Troca essa cópia inteira pelo que vier no corpo |
 
@@ -51,6 +55,13 @@ nada no painel.
   quantos jogos completos. São salvos quando o app pede `/biblioteca?perfil=1`.
 - **Amizades** e pedidos.
 - **Guardados**: os jogos adicionados à mão e as reviews, como o app mandou.
+- **Bloqueios**: quem bloqueou quem.
+- **Sessões encerradas**, até o dia em que venceriam sozinhas.
+
+`DELETE /perfil` apaga tudo isso. De quem apagou a conta sobra só uma marca, feita
+com o `SEGREDO_DA_SESSAO`, que não diz qual era a conta. Ela fica por 180 dias para
+recusar as sessões antigas e, se alguém tinha bloqueado a pessoa, enquanto o
+bloqueio existir, para ela não escapar dele entrando de novo.
 
 Todo mundo que entrou vê nome, foto, pontos, conquistas e jogos completos dos
 outros. A lista de jogos só aparece para amigos ou se a pessoa deixar o perfil
@@ -67,7 +78,7 @@ EXISTS` não altera a que já está lá.
 3. O app reabre em `com.raccoongames.app://steam?codigo=...` ou `?erro=login_recusado`.
 4. Mande o `codigo` e o `segredo` para `/steam/sessao` em até 2 minutos.
 5. Guarde a `sessao` no armazenamento seguro do celular. Para desligar a conta,
-   apague-a.
+   chame `DELETE /sessao` e apague-a.
 
 ## Rodar e testar
 
@@ -87,7 +98,7 @@ Nenhum dos dois entra neste repositório, que é público.
 | Nome | O que é |
 | --- | --- |
 | `CHAVE_STEAM` | Chave criada em <https://steamcommunity.com/dev/apikey> |
-| `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo |
+| `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo e solta os bloqueios de quem apagou a conta |
 
 ## Publicar
 

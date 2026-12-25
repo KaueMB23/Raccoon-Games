@@ -73,7 +73,12 @@ class _TelaPessoaState extends State<TelaPessoa> {
               AcoesDaAmizade(pessoa),
               const SizedBox(height: 16),
               _Casos(pessoa.casos),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: BotaoDeBloquear(pessoa),
+              ),
+              const SizedBox(height: 16),
               Text('Jogos', style: Textos.secao),
               const SizedBox(height: 6),
               if (!pessoa.mostraJogos)

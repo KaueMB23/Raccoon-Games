@@ -17,8 +17,12 @@ abstract interface class Repositorio {
   /// Abre o login da Steam. Falso se a pessoa desistiu no meio.
   Future<bool> entrarNaSteam();
 
-  /// Esquece a conta ligada.
+  /// Esquece a conta ligada e, se der, encerra a sessão dela no servidor.
   Future<void> sair();
+
+  /// Apaga do servidor tudo o que é da pessoa e esquece a conta. Se falhar, nada
+  /// muda.
+  Future<void> apagarConta();
 
   /// O que a pessoa fez no app e está guardado na conta dela. Nulo se nunca foi
   /// guardado.
@@ -31,6 +35,8 @@ abstract interface class Repositorio {
   Future<List<Jogo>> jogosDe(String id);
   Future<Pessoa> adicionarAmigo(String id);
   Future<Pessoa> desfazerAmizade(String id);
+  Future<void> bloquear(String id);
+  Future<void> desbloquear(String id);
   Future<void> mudarPerfilPublico(bool publico);
 }
 

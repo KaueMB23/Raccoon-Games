@@ -448,9 +448,16 @@ class Pessoa {
 /// Amigos e pedidos de quem usa este celular.
 @immutable
 class Circulo {
-  const Circulo({required this.pessoas, required this.perfilPublico});
+  const Circulo({
+    required this.pessoas,
+    this.bloqueadas = const [],
+    required this.perfilPublico,
+  });
 
   final List<Pessoa> pessoas;
+
+  /// Quem esta pessoa bloqueou. Um não acha mais o outro no app.
+  final List<Pessoa> bloqueadas;
   final bool perfilPublico;
 }
 

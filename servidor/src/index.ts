@@ -4,12 +4,13 @@ import {
   jogosEscondidos,
   naoEncontrado,
   pedidoInvalido,
+  pedidosDemais,
   pessoaNaoEncontrada,
   semLogin,
   semPerfil,
 } from './erros.ts';
 import { jogosAMao } from './guardado.ts';
-import { abrirSessao, contaDaSessao, enderecoDeEntrada, voltarParaOApp } from './login.ts';
+import { abrirSessao, enderecoDeEntrada, sessaoDe, voltarParaOApp, type Sessao } from './login.ts';
 import { paraBusca, type Pessoas } from './pessoas.ts';
 import { Steam } from './steam.ts';
 
@@ -48,8 +49,8 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
   conferirSegredos(ambiente);
   const url = new URL(pedido.url);
   const rota = `${pedido.method} ${url.pathname}`;
-  const conta = await contaDaSessao(pedido, ambiente.SEGREDO_DA_SESSAO);
-  await limitar(ambiente, conta ?? pedido.headers.get('CF-Connecting-IP') ?? 'sem endereço');
+  const sessao = await sessaoDe(pedido, ambiente.SEGREDO_DA_SESSAO);
+  await limitar(ambiente, sessao?.conta ?? pedido.headers.get('CF-Connecting-IP') ?? 'sem endereço');
 
   switch (rota) {
     case 'GET /steam/entrar':
@@ -64,20 +65,23 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
     /^(\/[a-z]+)(?:\/([\w-]{1,40})(\/[a-z]+)?)?$/.exec(url.pathname) ?? [];
   const responderA = ROTAS[`${pedido.method} ${area}${id && '/{id}'}${dentro}`];
   if (!responderA) throw naoEncontrado();
-  if (!conta) throw semLogin();
+  const pessoas = ambiente.PESSOAS.getByName('todas');
+  if (!sessao || (await pessoas.encerrada(sessao))) throw semLogin();
   return json(
     await responderA({
-      conta,
+      sessao,
+      conta: sessao.conta,
       id,
       busca: url.searchParams,
       corpo: (limite) => lerCorpo(pedido, limite),
       steam: new Steam(ambiente.CHAVE_STEAM),
-      pessoas: ambiente.PESSOAS.getByName('todas'),
+      pessoas,
     }),
   );
 }
 
 interface PedidoDaConta {
+  sessao: Sessao;
   conta: string;
   /** O jogo ou a pessoa do endereço. Vazio nos que não têm. */
   id: string;
@@ -89,14 +93,14 @@ interface PedidoDaConta {
 
 /** Os endereços que só atendem quem entrou, cada um com os dados da conta dele. */
 const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
-  'GET /biblioteca': async ({ conta, busca, steam, pessoas }) => {
+  'GET /biblioteca': async ({ sessao, conta, busca, steam, pessoas }) => {
     const biblioteca = await lerBiblioteca(steam, conta);
     // Versões até a 0.4.1 não avisam que o perfil aparece para os outros, então
     // só é salvo o de quem pede.
     if (busca.has('perfil')) {
       // Sem isto a pessoa fica sem amigos, mas continua vendo os jogos.
       await pessoas
-        .salvar(conta, resumoDe(biblioteca))
+        .salvar(sessao, resumoDe(biblioteca))
         .catch((erro: unknown) => console.error('salvar perfil', erro));
     }
     return biblioteca;
@@ -108,10 +112,18 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
   },
 
   'GET /amigos': async ({ conta, pessoas }) => (await pessoas.amigos(conta)) ?? falhar(semPerfil),
-  'PUT /amigos/{id}': async ({ conta, id, pessoas }) =>
-    (await pessoas.adicionar(conta, id)) ?? falhar(pessoaNaoEncontrada),
+  'PUT /amigos/{id}': async ({ conta, id, pessoas }) => {
+    const pessoa = (await pessoas.adicionar(conta, id)) ?? falhar(pessoaNaoEncontrada);
+    return pessoa === 'pedidos demais' ? falhar(pedidosDemais) : pessoa;
+  },
   'DELETE /amigos/{id}': async ({ conta, id, pessoas }) =>
     (await pessoas.desfazer(conta, id)) ?? falhar(pessoaNaoEncontrada),
+  'PUT /bloqueados/{id}': async ({ conta, id, pessoas }) =>
+    (await pessoas.bloquear(conta, id)) ? {} : falhar(pessoaNaoEncontrada),
+  'DELETE /bloqueados/{id}': async ({ conta, id, pessoas }) => {
+    await pessoas.desbloquear(conta, id);
+    return {};
+  },
   'GET /pessoas': async ({ conta, busca, pessoas }) => {
     const nome = busca.get('nome') ?? '';
     if (paraBusca(nome).length < LETRAS_DA_BUSCA) {
@@ -135,6 +147,15 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     const publico = (await corpo())?.publico;
     if (typeof publico !== 'boolean') throw pedidoInvalido('Diga se o perfil é público.');
     return (await pessoas.publicar(conta, publico)) ? { publico } : falhar(semPerfil);
+  },
+
+  'DELETE /perfil': async ({ sessao, pessoas }) => {
+    await pessoas.apagar(sessao);
+    return {};
+  },
+  'DELETE /sessao': async ({ sessao, pessoas }) => {
+    await pessoas.encerrar(sessao);
+    return {};
   },
 
   'GET /guardado': async ({ conta, pessoas }) => ({
