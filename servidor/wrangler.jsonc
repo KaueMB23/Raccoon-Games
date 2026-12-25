@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "raccoon-games",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Faltam aqui, de propósito, os dois segredos: ver README.md.
+  "ratelimits": [
+    {
+      "name": "LIMITE",
+      "namespace_id": "1001",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ]
+}
