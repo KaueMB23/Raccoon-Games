@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dados/atualizacao.dart';
 import 'dados/estado.dart';
+import 'dados/novidades.dart';
 import 'rotas.dart';
 import 'tema/tema.dart';
 
@@ -16,6 +17,7 @@ class RaccoonGames extends StatefulWidget {
     required this.atualizador,
     required this.jaEntrou,
     required this.aoEntrarOuSair,
+    this.avisoTocado,
   });
 
   final EstadoDoApp estado;
@@ -25,28 +27,51 @@ class RaccoonGames extends StatefulWidget {
   final bool jaEntrou;
   final ValueChanged<bool> aoEntrarOuSair;
 
+  /// O aviso que abriu o app, se foi um.
+  final TipoDeAviso? avisoTocado;
+
   @override
   State<RaccoonGames> createState() => _RaccoonGamesState();
 }
 
 class _RaccoonGamesState extends State<RaccoonGames> {
   late final GoRouter _rotas = criarRotas(
-    inicial: widget.jaEntrou ? Rotas.inicio : Rotas.boasVindas,
+    inicial: switch (widget.avisoTocado) {
+      _ when !widget.jaEntrou => Rotas.boasVindas,
+      null => Rotas.inicio,
+      final aviso => Rotas.doAviso(aviso),
+    },
     aoEntrarOuSair: widget.aoEntrarOuSair,
   );
 
   /// Quem deixa o app aberto também fica sabendo da versão nova.
   late final AppLifecycleListener _aoVoltar;
+  StreamSubscription<TipoDeAviso>? _toquesEmAvisos;
 
   @override
   void initState() {
     super.initState();
     unawaited(widget.atualizador.procurar());
-    _aoVoltar = AppLifecycleListener(onResume: widget.atualizador.procurar);
+    final avisos = widget.estado.avisos;
+    _aoVoltar = AppLifecycleListener(
+      onResume: () {
+        unawaited(widget.atualizador.procurar());
+        if (avisos?.verPermissao() case final vendo?) unawaited(vendo);
+      },
+    );
+    _toquesEmAvisos = avisos?.toques.listen(_abrirAviso);
+  }
+
+  /// O que está na tela pode ser de antes do aviso.
+  void _abrirAviso(TipoDeAviso tipo) {
+    if (!widget.estado.temConta) return;
+    _rotas.go(Rotas.doAviso(tipo));
+    unawaited(widget.estado.atualizar());
   }
 
   @override
   void dispose() {
+    if (_toquesEmAvisos?.cancel() case final parando?) unawaited(parando);
     _aoVoltar.dispose();
     _rotas.dispose();
     super.dispose();

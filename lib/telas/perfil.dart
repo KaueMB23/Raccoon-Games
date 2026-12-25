@@ -9,9 +9,11 @@ import '../componentes/ligar_steam.dart';
 import '../componentes/topo_do_perfil.dart';
 import '../dados/amizades.dart';
 import '../dados/atualizacao.dart';
+import '../dados/avisos.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
+import '../dados/novidades.dart';
 import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
@@ -93,19 +95,10 @@ class TelaPerfil extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
               ],
-              Text('Avisos', style: Textos.secao),
-              LinhaDeMarcar(
-                titulo: const Text('Promoção na lista de desejos'),
-                marcada: estado.avisarPromocao,
-                aoMudar: (v) => estado.avisarPromocao = v,
-              ),
-              const Divisoria(),
-              LinhaDeMarcar(
-                titulo: const Text('Quando eu subir de nível'),
-                marcada: estado.avisarNivel,
-                aoMudar: (v) => estado.avisarNivel = v,
-              ),
-              const SizedBox(height: 8),
+              if (estado.avisos case final avisos?) ...[
+                _Avisos(avisos),
+                const SizedBox(height: 8),
+              ],
               if (estado.temConta) ...[
                 Align(
                   alignment: Alignment.centerLeft,
@@ -118,8 +111,7 @@ class TelaPerfil extends StatelessWidget {
               ],
               const SizedBox(height: 8),
               Text(
-                'Versão ${Atualizador.of(context).versao}, de teste: os avisos '
-                'ainda não são enviados. '
+                'Versão ${Atualizador.of(context).versao}, de teste. '
                 '${_ondeFicaGuardado(estado)}',
                 style: Textos.pequeno,
               ),
@@ -129,6 +121,50 @@ class TelaPerfil extends StatelessWidget {
       ],
     );
   }
+}
+
+/// O que vira notificação no celular.
+class _Avisos extends StatelessWidget {
+  const _Avisos(this.avisos);
+
+  final Avisos avisos;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Avisos', style: Textos.secao),
+      if (avisos.bloqueados) ...[
+        const SizedBox(height: 4),
+        Text(
+          'O Android não está deixando o app mandar avisos.',
+          style: Textos.pequeno,
+        ),
+        const SizedBox(height: 10),
+        Pilula.larga(
+          aoTocar: avisos.abrirAjustes,
+          child: const Text('Permitir avisos'),
+        ),
+      ] else ...[
+        ComDivisorias(
+          children: [
+            for (final tipo in TipoDeAviso.values)
+              LinhaDeMarcar(
+                titulo: Text(tipo.nome),
+                marcada: avisos.ligado(tipo),
+                aoMudar: (v) => avisos.ligar(tipo, v),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'O app confere sua Steam quando você o abre e, com ele fechado, a '
+          'cada 3 horas mais ou menos.',
+          style: Textos.pequeno,
+        ),
+      ],
+    ],
+  );
 }
 
 class _ApagarConta extends StatelessWidget {
