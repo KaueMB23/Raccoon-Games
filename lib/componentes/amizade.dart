@@ -11,6 +11,7 @@ import '../tema/tema.dart';
 import 'blocos.dart';
 import 'icone.dart';
 import 'imagem.dart';
+import 'tela_com_voltar.dart';
 
 /// Faz [acao] e, se não der certo, explica o motivo. Devolve se deu.
 Future<bool> tentar(BuildContext context, Future<void> Function() acao) async {
@@ -239,7 +240,7 @@ class BotaoDeBloquear extends StatelessWidget {
     if (!await tentar(context, () => amizades.bloquear(pessoa))) return;
     if (!context.mounted) return;
     avisar(context, 'Você bloqueou ${pessoa.nome}.');
-    context.go(Rotas.amigos);
+    voltar(context, Rotas.amigos);
   }
 
   @override

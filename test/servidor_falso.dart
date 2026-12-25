@@ -32,6 +32,44 @@ class ServidorFalso {
 
   /// O que a pessoa fez no app, guardado na conta dela.
   Map? guardado;
+
+  /// Falso quando a cópia está na conta, mas não à vista dos outros.
+  bool publicado = true;
+
+  /// A Steam responde quando o servidor confere as reviews.
+  bool podePublicar = true;
+
+  /// As reviews dos outros, da mais nova para a mais antiga.
+  final reviews = [
+    _review('r-bia', 'bia', 'Bia', jogo: 'Gato Quântico', nota: 4, ganhas: 5),
+    _review('r-nina', 'nina', 'Nina', jogo: 'Jogo da Nina', nota: 2),
+  ];
+  static const reviewsPorPagina = 3;
+
+  static Map<String, Object?> _review(
+    String id,
+    String idDoAutor,
+    String nome, {
+    required String jogo,
+    required int nota,
+    int? ganhas,
+  }) => {
+    'id': id,
+    'jogo': jogo,
+    'plataforma': 'steam',
+    'nota': nota,
+    'texto': 'Review de $nome.',
+    'spoiler': false,
+    'destaque': false,
+    'capa': null,
+    'minutos': 150,
+    'ganhas': ganhas,
+    'total': ganhas == null ? null : 5,
+    'uteis': 2,
+    'acheiUtil': false,
+    'escrita': DateTime(2026, 12, 1).millisecondsSinceEpoch,
+    'autor': {'id': idDoAutor, 'nome': nome, 'foto': null, 'pontos': 100},
+  };
   bool perfilPublico = false;
 
   /// Os ids de quem a pessoa do celular bloqueou.
@@ -229,9 +267,35 @@ class ServidorFalso {
       ..['mostraJogos'] = relacao == 'amigos';
     switch ((pedido.method, partes.first)) {
       case ('GET', 'guardado'):
-        return _json({'dados': guardado});
+        return _json({'dados': guardado, 'publicado': publicado});
       case ('PUT', 'guardado'):
         guardado = corpo;
+        publicado =
+            podePublicar && pedido.url.queryParameters.containsKey('reviews');
+        return _json({'publicado': publicado});
+      case ('GET', 'reviews'):
+        final jogo = pedido.url.queryParameters['jogo'];
+        final daqui = reviews.where((r) => jogo == null || r['jogo'] == jogo);
+        final notas = [
+          for (final review in daqui) review['nota'] as int,
+          for (final review in guardado?['reviews'] as List? ?? const [])
+            if (review['jogo'] == jogo) review['nota'] as int,
+        ];
+        final pular = int.parse(pedido.url.queryParameters['pular']!);
+        return _json({
+          'reviews': daqui.skip(pular).take(reviewsPorPagina).toList(),
+          'temMais': daqui.length > pular + reviewsPorPagina,
+          'media': jogo == null || notas.isEmpty
+              ? null
+              : notas.reduce((a, b) => a + b) / notas.length,
+          'quantas': jogo == null ? null : notas.length,
+        });
+      case ('PUT' || 'DELETE', 'reviews'):
+        final util = pedido.method == 'PUT';
+        final review = reviews.firstWhere((r) => r['id'] == partes[1]);
+        review
+          ..['acheiUtil'] = util
+          ..['uteis'] = (review['uteis'] as int) + (util ? 1 : -1);
         return _json({});
       case ('PUT', 'perfil'):
         perfilPublico = corpo!['publico'] as bool;

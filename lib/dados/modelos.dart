@@ -158,7 +158,6 @@ class Jogo {
     this.horas,
     this.capa,
     this.cena,
-    this.nota,
   });
 
   final String id;
@@ -179,9 +178,6 @@ class Jogo {
 
   /// Imagem larga do topo da página do jogo. Sem ela, usa a [capa].
   final String? cena;
-
-  /// Média das reviews, de 1 a 5. Nula enquanto ninguém avaliou.
-  final double? nota;
 
   bool get exclusivo => edicoesCompletas && edicoes.length == 1;
 
@@ -232,7 +228,6 @@ class Jogo {
     horas: horas,
     capa: capa,
     cena: cena ?? this.cena,
-    nota: nota,
   );
 }
 
@@ -312,16 +307,25 @@ class Review {
     required this.plataforma,
     required this.nota,
     required this.texto,
+    this.id,
+    this.idDoAutor,
+    this.fotoDoAutor,
     this.capa,
     this.horas,
     this.ganhas,
     this.total,
     this.uteis = 0,
+    this.acheiUtil = false,
     this.minha = false,
     this.spoiler = false,
     this.destaque = false,
+    this.escrita,
   });
 
+  /// Só as dos outros têm. A da própria pessoa se acha pelo [jogo].
+  final String? id;
+  final String? idDoAutor;
+  final String? fotoDoAutor;
   final String autor;
   final int nivelDoAutor;
   final String jogo;
@@ -330,7 +334,7 @@ class Review {
   final int? horas;
 
   /// Conquistas do autor no jogo quando ele escreveu, para dar peso à opinião.
-  /// Quando existir servidor de reviews, é ele quem tem que preencher.
+  /// Nas dos outros, quem preenche é o servidor, com o que a Steam informa.
   final int? ganhas;
   final int? total;
 
@@ -340,13 +344,63 @@ class Review {
   /// De 1 a 5 patas.
   final int nota;
   final String texto;
+
+  /// Quantas pessoas acharam útil.
   final int uteis;
+
+  /// Quem usa este celular já tinha achado útil quando a lista foi lida.
+  final bool acheiUtil;
   final bool minha;
   final bool spoiler;
 
-  /// "Review do Raccoon": fica fixa no topo. Só o criador do app pode marcar,
-  /// e quem confere isso, quando existir servidor, tem que ser o servidor.
+  /// "Review do Raccoon": fica fixa no topo. Só o criador do app pode marcar, e
+  /// é o servidor quem confere isso.
   final bool destaque;
+
+  /// Quando foi publicada. Nula nas de antes da versão 0.5.0, que só a própria
+  /// pessoa via e o servidor não mostra aos outros.
+  final DateTime? escrita;
+
+  Review comEscrita(DateTime escrita) => Review(
+    id: id,
+    idDoAutor: idDoAutor,
+    fotoDoAutor: fotoDoAutor,
+    autor: autor,
+    nivelDoAutor: nivelDoAutor,
+    jogo: jogo,
+    capa: capa,
+    plataforma: plataforma,
+    horas: horas,
+    ganhas: ganhas,
+    total: total,
+    nota: nota,
+    texto: texto,
+    uteis: uteis,
+    acheiUtil: acheiUtil,
+    minha: minha,
+    spoiler: spoiler,
+    destaque: destaque,
+    escrita: escrita,
+  );
+}
+
+/// Um pedaço da lista de reviews dos outros.
+@immutable
+class PaginaDeReviews {
+  const PaginaDeReviews({
+    required this.reviews,
+    this.temMais = false,
+    this.media,
+    this.quantas = 0,
+  });
+
+  final List<Review> reviews;
+  final bool temMais;
+
+  /// Média de 1 a 5 e quantas pessoas avaliaram, contando a da própria pessoa.
+  /// Só vêm quando se pede um jogo, e a média é nula se ninguém avaliou.
+  final double? media;
+  final int quantas;
 }
 
 @immutable
@@ -470,7 +524,6 @@ class Biblioteca {
     this.recentes = const [],
     this.cacadas = const [],
     this.desejos = const [],
-    this.reviews = const [],
     this.contas = const [],
   });
 
@@ -484,6 +537,5 @@ class Biblioteca {
   /// Do jogo aberto há menos tempo para o mais antigo.
   final List<Cacada> cacadas;
   final List<Desejo> desejos;
-  final List<Review> reviews;
   final List<ContaLigada> contas;
 }

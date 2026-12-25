@@ -88,7 +88,7 @@ class TelaPerfil extends StatelessWidget {
                   estado.amizades.perfilPublico
                       ? 'Todo mundo no app vê sua lista de jogos.'
                       : 'Só seus amigos veem sua lista de jogos. Nome, foto, '
-                            'nível e conquistas aparecem para todos.',
+                            'nível, conquistas e reviews aparecem para todos.',
                   style: Textos.pequeno,
                 ),
                 const SizedBox(height: 24),
@@ -119,7 +119,7 @@ class TelaPerfil extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Versão ${Atualizador.of(context).versao}, de teste: os avisos '
-                'ainda não são enviados, e ninguém mais vê suas reviews. '
+                'ainda não são enviados. '
                 '${_ondeFicaGuardado(estado)}',
                 style: Textos.pequeno,
               ),

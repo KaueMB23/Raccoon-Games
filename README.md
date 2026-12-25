@@ -10,11 +10,10 @@ vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adiciona
 
 A conta no app é a da Steam. Nela ficam guardados os amigos, as reviews e os jogos
 adicionados à mão, para nada se perder ao trocar de celular. Todo mundo vê nome,
-foto, nível, conquistas e casos encerrados dos outros. A lista de jogos só aparece
-para amigos ou se a pessoa deixar o perfil público.
+foto, nível, conquistas, casos encerrados e reviews dos outros. A lista de jogos só
+aparece para amigos ou se a pessoa deixar o perfil público.
 
-> **Versão de teste.** As reviews ainda não aparecem para outras pessoas, e os
-> avisos ainda não são enviados.
+> **Versão de teste.** Os avisos ainda não são enviados.
 
 ## Baixar
 

@@ -4,11 +4,24 @@ import 'package:material_ui/material_ui.dart';
 
 import 'amizades.dart';
 import 'feitos.dart';
+import 'formatos.dart';
 import 'gaveta.dart';
 import 'jogos_a_mao.dart';
+import 'lista_de_reviews.dart';
 import 'modelos.dart';
 import 'nivel.dart';
 import 'repositorio.dart';
+
+/// Quem vê as reviews que a pessoa escreveu.
+enum Publicacao {
+  /// Sem conta, elas ficam só neste celular.
+  semConta,
+  aCaminho,
+
+  /// Continuam guardadas aqui, e a próxima atualização tenta de novo.
+  falhou,
+  noAr,
+}
 
 /// Dados carregados mais o que a pessoa muda usando o app.
 class EstadoDoApp extends ChangeNotifier {
@@ -27,8 +40,16 @@ class EstadoDoApp extends ChangeNotifier {
   Biblioteca _biblioteca = Biblioteca.vazia;
   Nivel _nivel = Nivel.dosPontos(0);
   final _jogos = <Jogo>[];
+
+  /// As da própria pessoa. As dos outros estão em [_listas].
   final _reviews = <Review>[];
-  final _uteis = <Review>{};
+
+  /// As reviews dos outros, pelo nome do jogo. A de todos não tem nome.
+  final _listas = <String, ListaDeReviews>{};
+
+  /// O que a pessoa marcou ou desmarcou depois que as listas foram lidas, pelo
+  /// id da review.
+  final _uteis = <String, bool>{};
 
   final _detalhes = <String, Detalhes>{};
 
@@ -44,6 +65,9 @@ class EstadoDoApp extends ChangeNotifier {
 
   Copia _copia = Copia.nunca;
   bool _copiando = false;
+
+  /// As reviews que estão na conta já aparecem iguais para todo mundo.
+  bool _publicado = false;
 
   /// Muda a cada coisa que a pessoa faz no app.
   int _mudancas = 0;
@@ -79,6 +103,12 @@ class EstadoDoApp extends ChangeNotifier {
   /// O que a pessoa fez no app já está todo guardado na conta dela.
   bool get copiaEmDia => _copia == Copia.emDia;
 
+  Publicacao get publicacao {
+    if (!_temConta) return Publicacao.semConta;
+    if (_copia == Copia.emDia && _publicado) return Publicacao.noAr;
+    return _copiando ? Publicacao.aCaminho : Publicacao.falhou;
+  }
+
   /// Traz de volta o que a pessoa fez no app. Depois vê se há uma conta ligada
   /// e, se houver, começa a ler os dados sem esperar que eles cheguem.
   Future<void> abrir() async {
@@ -108,6 +138,9 @@ class EstadoDoApp extends ChangeNotifier {
       if (leitura != _leitura) return;
       _erro = erro;
     }
+    for (final lista in _listas.values) {
+      lista.envelhecer();
+    }
     notifyListeners();
     // O servidor só conhece a pessoa depois que a biblioteca dela é lida.
     if (_erro == null) await (amizades.atualizar(), _copiar()).wait;
@@ -130,12 +163,7 @@ class EstadoDoApp extends ChangeNotifier {
     }
     _reviews
       ..clear()
-      ..addAll(minhas)
-      ..addAll(
-        biblioteca.reviews.where(
-          (r) => !r.minha || !minhas.any((m) => m.jogo == r.jogo),
-        ),
-      );
+      ..addAll(minhas);
   }
 
   /// Mantém a descrição de um jogo aberto até os detalhes novos chegarem.
@@ -163,10 +191,7 @@ class EstadoDoApp extends ChangeNotifier {
       for (final jogo in _jogos)
         if (jogo.edicoes.any((e) => e.aMao)) jogo,
     ],
-    reviews: [
-      for (final review in _reviews)
-        if (review.minha) review,
-    ],
+    reviews: [..._reviews],
   );
 
   /// Guarda uma mudança da pessoa no celular e depois na conta dela.
@@ -189,16 +214,27 @@ class EstadoDoApp extends ChangeNotifier {
     if (!_carregou || _copiando) return;
     _copiando = true;
     final saidas = _saidas;
+    var publicar = false;
     try {
       if (_copia != Copia.pendente) {
         final daConta = await _repositorio.lerFeitos();
         if (saidas != _saidas) return;
-        _juntar(daConta);
+        _juntar(daConta.feitos);
+        _publicado = daConta.publicado;
+        // Está na conta, mas não para os outros: a Steam não respondeu na hora
+        // de conferir, ou uma versão antiga do app guardou.
+        publicar = !_publicado;
       }
-      while (_copia == Copia.pendente) {
+      while (publicar || _copia == Copia.pendente) {
+        publicar = false;
         final mudancas = _mudancas;
-        await _repositorio.guardarFeitos(_feitos);
+        final publicado = await _repositorio.guardarFeitos(_feitos);
         if (saidas != _saidas) return;
+        _publicado = publicado;
+        // A média do jogo conta a review da pessoa.
+        _listas.forEach((jogo, lista) {
+          if (jogo.isNotEmpty) lista.envelhecer();
+        });
         // A pessoa pode ter mudado mais alguma coisa enquanto isto ia.
         if (mudancas == _mudancas) _copia = Copia.emDia;
       }
@@ -240,7 +276,12 @@ class EstadoDoApp extends ChangeNotifier {
     _temConta = false;
     _carregou = false;
     _erro = null;
+    _publicado = false;
     _uteis.clear();
+    for (final lista in _listas.values) {
+      lista.largar();
+    }
+    _listas.clear();
     _detalhes.clear();
     _receber(
       Biblioteca.vazia,
@@ -346,26 +387,75 @@ class EstadoDoApp extends ChangeNotifier {
       .where((j) => j.edicoes.any((e) => e.aMao && e.plataforma == plataforma))
       .length;
 
-  /// A "Review do Raccoon" sempre vem primeiro.
-  List<Review> get reviews => [
-    ..._reviews.where((r) => r.destaque),
-    ..._reviews.where((r) => !r.destaque),
-  ];
+  /// A lista das reviews dos outros, de todos os jogos ou só de [jogo]. Se ainda
+  /// não foi lida, começa a ler.
+  ListaDeReviews reviewsDosOutros([String jogo = '']) {
+    final lista = _listas.putIfAbsent(
+      paraBusca(jogo),
+      () =>
+          ListaDeReviews(_repositorio, jogo: jogo)
+            ..addListener(notifyListeners),
+    );
+    if (_carregou) lista.conferir();
+    return lista;
+  }
+
+  /// As da pessoa e o que já foi lido das dos outros, de todos os jogos ou só de
+  /// [jogo]. A "Review do Raccoon" vem primeiro, e depois as mais novas.
+  List<Review> reviews([String jogo = '']) {
+    final nome = paraBusca(jogo);
+    final bloqueadas = {for (final p in amizades.bloqueadas) p.id};
+    return [
+      for (final review in _reviews)
+        if (nome.isEmpty || paraBusca(review.jogo) == nome) review,
+      for (final review in reviewsDosOutros(jogo).reviews)
+        if (!bloqueadas.contains(review.idDoAutor)) review,
+    ]..sort(_ordem);
+  }
+
+  static int _ordem(Review a, Review b) {
+    if (a.destaque != b.destaque) return a.destaque ? -1 : 1;
+    final (nova, velha) = (b.escrita, a.escrita);
+    if (nova == null || velha == null) {
+      if (nova != velha) return velha == null ? 1 : -1;
+      return a.jogo.compareTo(b.jogo);
+    }
+    final ordem = nova.compareTo(velha);
+    return ordem == 0 ? a.jogo.compareTo(b.jogo) : ordem;
+  }
 
   Review? minhaReviewDe(Jogo jogo) {
     for (final review in _reviews) {
-      if (review.minha && review.jogo == jogo.nome) return review;
+      if (review.jogo == jogo.nome) return review;
     }
     return null;
   }
 
   /// Publica a review, no lugar da anterior se a pessoa já avaliou o jogo.
   void publicarReview(Review review) {
-    final antiga = _reviews.indexWhere((r) => r.minha && r.jogo == review.jogo);
-    if (antiga < 0) {
-      _reviews.insert(0, review);
+    final i = _reviews.indexWhere((r) => r.jogo == review.jogo);
+    final escrita =
+        review.escrita ??
+        (i < 0 ? null : _reviews[i].escrita) ??
+        DateTime.now();
+    final nova = review.comEscrita(escrita);
+    if (i < 0) {
+      _reviews.insert(0, nova);
     } else {
-      _reviews[antiga] = review;
+      _reviews[i] = nova;
+    }
+    _guardar();
+    notifyListeners();
+  }
+
+  /// Quantas reviews são de quando o app dizia que ninguém mais as via. Elas só
+  /// aparecem para os outros se a pessoa quiser.
+  int get reviewsSoMinhas => _reviews.where((r) => r.escrita == null).length;
+
+  void publicarAsSoMinhas() {
+    final agora = DateTime.now();
+    for (final (i, review) in _reviews.indexed) {
+      if (review.escrita == null) _reviews[i] = review.comEscrita(agora);
     }
     _guardar();
     notifyListeners();
@@ -377,11 +467,26 @@ class EstadoDoApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool achouUtil(Review review) => _uteis.contains(review);
+  bool achouUtil(Review review) => _uteis[review.id] ?? review.acheiUtil;
 
-  void alternarUtil(Review review) {
-    if (!_uteis.remove(review)) _uteis.add(review);
+  /// Quantas pessoas acharam útil, contando quem usa este celular.
+  int uteisDe(Review review) =>
+      review.uteis + (achouUtil(review) ? 1 : 0) - (review.acheiUtil ? 1 : 0);
+
+  /// Muda na hora e volta atrás se o servidor não aceitar.
+  Future<void> alternarUtil(Review review) async {
+    final id = review.id;
+    if (id == null) return;
+    final util = !achouUtil(review);
+    _uteis[id] = util;
     notifyListeners();
+    try {
+      await _repositorio.acharUtil(id, util: util);
+    } on ErroDeDados {
+      _uteis[id] = !util;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   /// Como está a ligação com [plataforma]. Nula se a conta não foi ligada.

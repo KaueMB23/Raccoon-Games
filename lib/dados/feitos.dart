@@ -72,6 +72,7 @@ class Feitos {
     'texto': review.texto,
     'spoiler': review.spoiler,
     'destaque': review.destaque,
+    'escrita': review.escrita?.millisecondsSinceEpoch,
   };
 
   static Review _paraReview(Map review) => Review(
@@ -87,6 +88,10 @@ class Feitos {
     texto: review['texto'] as String,
     spoiler: review['spoiler'] as bool,
     destaque: review['destaque'] as bool,
+    escrita: switch (review['escrita']) {
+      final int escrita => DateTime.fromMillisecondsSinceEpoch(escrita),
+      _ => null,
+    },
     minha: true,
   );
 }

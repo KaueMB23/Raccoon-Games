@@ -24,10 +24,17 @@ abstract interface class Repositorio {
   /// muda.
   Future<void> apagarConta();
 
-  /// O que a pessoa fez no app e está guardado na conta dela. Nulo se nunca foi
-  /// guardado.
-  Future<Feitos?> lerFeitos();
-  Future<void> guardarFeitos(Feitos feitos);
+  /// O que a pessoa fez no app e está guardado na conta dela, nulo se nunca foi
+  /// guardado, e se as reviews de lá já aparecem iguais para todo mundo.
+  Future<({Feitos? feitos, bool publicado})> lerFeitos();
+
+  /// Guarda na conta e publica as reviews. Falso se guardou, mas ainda não deu
+  /// para publicar.
+  Future<bool> guardarFeitos(Feitos feitos);
+
+  /// As reviews dos outros, depois das [pular] primeiras. Com [jogo], só as dele.
+  Future<PaginaDeReviews> reviews({String jogo = '', int pular = 0});
+  Future<void> acharUtil(String review, {required bool util});
 
   Future<Circulo> amigos();
   Future<List<Pessoa>> buscarPessoas(String nome);

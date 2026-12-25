@@ -21,6 +21,9 @@ const _rotulos = [
   'Obra-prima',
 ];
 
+/// O mesmo limite do servidor, em servidor/src/guardado.ts.
+const _letras = 4000;
+
 class TelaEscreverReview extends StatefulWidget {
   const TelaEscreverReview({super.key, this.jogo});
 
@@ -168,6 +171,7 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
           controlador: _texto,
           dica: 'Conte o que vale a pena e o que não vale',
           linhas: 5,
+          limite: _letras,
         ),
         const SizedBox(height: 4),
         LinhaDeMarcar(
@@ -198,6 +202,14 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
           ),
         ],
         const SizedBox(height: 10),
+        Text(
+          EstadoDoApp.of(context).temConta
+              ? 'Todo mundo no app vê a review, com seu nome, sua foto, seu '
+                    'nível, suas horas e suas conquistas no jogo.'
+              : 'Sem a Steam ligada, a review fica só neste celular.',
+          style: Textos.pequeno,
+        ),
+        const SizedBox(height: 12),
         Pilula.larga(aoTocar: _publicar, child: const Text('Publicar review')),
         if (anterior != null) ...[
           const SizedBox(height: 6),
@@ -345,23 +357,43 @@ class _Publicada extends StatelessWidget {
   final bool destaque;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) {
+    final (titulo, texto) = switch (EstadoDoApp.of(context).publicacao) {
+      Publicacao.noAr => (
+        'Review publicada',
+        destaque
+            ? 'Ela já aparece em destaque para todo mundo na aba Reviews.'
+            : 'Ela já aparece para todo mundo na aba Reviews.',
+      ),
+      Publicacao.aCaminho => (
+        'Publicando a review',
+        'Só falta o servidor confirmar.',
+      ),
+      Publicacao.falhou => (
+        'Review guardada',
+        'Não deu para publicar agora. O app tenta de novo na próxima vez que '
+            'atualizar.',
+      ),
+      Publicacao.semConta => (
+        'Review guardada',
+        'Por enquanto ela está só neste celular. Entre com a Steam para todo '
+            'mundo ver.',
+      ),
+    };
+    return _pagina(context, titulo, texto);
+  }
+
+  Widget _pagina(BuildContext context, String titulo, String texto) => Center(
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(margemDaTela),
       child: Column(
         children: [
           Icone(Icones.pata, tamanho: 96, cor: Cores.dourado),
           const SizedBox(height: 20),
-          Text(
-            'Review publicada',
-            textAlign: TextAlign.center,
-            style: Textos.titulo,
-          ),
+          Text(titulo, textAlign: TextAlign.center, style: Textos.titulo),
           const SizedBox(height: 8),
           Text(
-            destaque
-                ? 'Ela já aparece em destaque na aba Reviews.'
-                : 'Ela já aparece na aba Reviews.',
+            texto,
             textAlign: TextAlign.center,
             style: Textos.corpo.copyWith(color: Cores.textoSuave),
           ),
