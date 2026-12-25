@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/escolha.dart';
 import '../componentes/icone.dart';
 import '../componentes/ligar_steam.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
+import '../dados/ordens.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 
@@ -18,14 +20,15 @@ class TelaDesejos extends StatefulWidget {
 
 class _TelaDesejosState extends State<TelaDesejos> {
   bool _soPromocao = false;
+  OrdemDosDesejos _ordem = OrdemDosDesejos.menorPreco;
 
   @override
   Widget build(BuildContext context) {
     final estado = EstadoDoApp.of(context);
-    final desejos = [
+    final desejos = _ordem.aplicar([
       for (final desejo in estado.desejos)
         if (!_soPromocao || desejo.emPromocao) desejo,
-    ];
+    ]);
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -52,6 +55,14 @@ class _TelaDesejosState extends State<TelaDesejos> {
                 escolhido: _soPromocao,
                 aoTocar: () => setState(() => _soPromocao = true),
               ),
+              if (estado.desejos.isNotEmpty)
+                Escolha(
+                  titulo: 'Ordenar por',
+                  icone: Icones.ordem,
+                  opcoes: OrdemDosDesejos.values,
+                  atual: _ordem,
+                  aoEscolher: (o) => setState(() => _ordem = o),
+                ),
             ],
           ),
           const SizedBox(height: 14),

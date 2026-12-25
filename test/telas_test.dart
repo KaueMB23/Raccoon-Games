@@ -185,6 +185,46 @@ void main() {
     expect(find.text('Ferrugem 2'), findsOneWidget);
   });
 
+  testWidgets('desejos vêm do menor preço ao maior e a ordem troca', (
+    tester,
+  ) async {
+    await abrirApp(tester);
+    await abrirAba(tester, 'Desejos');
+    double altura(String nome) => tester.getTopLeft(find.text(nome)).dy;
+    expect(altura('Baralho Maldito'), lessThan(altura('Órbita Zero')));
+    expect(altura('Órbita Zero'), lessThan(altura('Ferrugem 2')));
+
+    await tester.tap(find.text('Menor preço'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Maior preço'));
+    await tester.pumpAndSettle();
+    expect(find.text('Menor preço'), findsNothing);
+    expect(altura('Ferrugem 2'), lessThan(altura('Órbita Zero')));
+  });
+
+  testWidgets('filtro e ordem dos jogos', (tester) async {
+    await abrirApp(tester);
+    await abrirAba(tester, 'Jogos');
+    await tester.tap(find.text('Todos os jogos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Em andamento'));
+    await tester.pumpAndSettle();
+    expect(find.text('Última Órbita'), findsNothing);
+
+    await tester.tap(find.text('Mais recentes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nome, de A a Z'));
+    await tester.pumpAndSettle();
+    double altura(String nome) => tester.getTopLeft(find.text(nome)).dy;
+    expect(altura('Kart do Mangue'), lessThan(altura('Noite no Beco')));
+
+    await tester.tap(find.text('Em andamento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nunca jogados'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhum jogo aqui com esse filtro.'), findsOneWidget);
+  });
+
   testWidgets('escrever review pede o que falta e publica', (tester) async {
     await abrirApp(tester);
     await abrirAba(tester, 'Reviews');
@@ -263,6 +303,12 @@ void main() {
 
       await abrirAba(tester, 'Jogos');
       await abrirAba(tester, 'Jogos');
+      await tester.drag(_rolavel(), const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mais recentes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mais recentes').last);
+      await tester.pumpAndSettle();
       for (final jogo in ['Noite no Beco', 'Última Órbita']) {
         await tester.scrollUntilVisible(
           find.text(jogo),
