@@ -18,8 +18,11 @@ vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adiciona
 da anterior. Como o app ainda não está na Play Store, o Android pede permissão
 para instalar.
 
-Da versão 0.4.0 em diante, o próprio app avisa quando há atualização, baixa e abre
-a instalação.
+Da versão 0.4.0 em diante, o próprio app avisa quando há atualização, baixa e
+instala. No Android 12 ou mais novo, da versão seguinte à 0.4.1 em diante, isso
+acontece sem a tela de confirmação do Android, que mesmo assim só aceita um APK
+assinado com a mesma chave. O Play Protect ainda pode pedir para analisar cada
+versão nova.
 
 ## Rodar
 
@@ -58,9 +61,9 @@ publicar o app disser que a versão ainda está sendo publicada, é isso.
 A pasta `apk/` e os campos de `versao.json` não podem mudar de nome, senão os
 aplicativos já instalados param de receber o aviso.
 
-**Antes da Play Store:** ela proíbe aplicativos que se atualizam por fora. Tire a
-permissão `REQUEST_INSTALL_PACKAGES` do `AndroidManifest.xml` e a faixa de
-`lib/componentes/aviso_de_atualizacao.dart`.
+**Antes da Play Store:** ela proíbe aplicativos que se atualizam por fora. Tire as
+permissões `REQUEST_INSTALL_PACKAGES` e `UPDATE_PACKAGES_WITHOUT_USER_ACTION` do
+`AndroidManifest.xml` e a faixa de `lib/componentes/aviso_de_atualizacao.dart`.
 
 ## Onde fica cada coisa
 
