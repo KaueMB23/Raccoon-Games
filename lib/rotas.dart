@@ -62,10 +62,19 @@ GoRouter criarRotas({
   required ValueChanged<bool> aoEntrarOuSair,
 }) {
   final raiz = GlobalKey<NavigatorState>();
-  void sair(BuildContext context) {
+  void voltarAoComeco(BuildContext context) {
     aoEntrarOuSair(false);
-    unawaited(EstadoDoApp.ler(context).sair());
     context.go(Rotas.boasVindas);
+  }
+
+  void sair(BuildContext context) {
+    unawaited(EstadoDoApp.ler(context).sair());
+    voltarAoComeco(context);
+  }
+
+  Future<void> apagarConta(BuildContext context) async {
+    await EstadoDoApp.ler(context).apagarConta();
+    if (context.mounted) voltarAoComeco(context);
   }
 
   return GoRouter(
@@ -151,8 +160,10 @@ GoRouter criarRotas({
             routes: [
               GoRoute(
                 path: Rotas.perfil,
-                builder: (context, _) =>
-                    TelaPerfil(aoSair: () => sair(context)),
+                builder: (context, _) => TelaPerfil(
+                  aoSair: () => sair(context),
+                  aoApagarConta: () => apagarConta(context),
+                ),
                 routes: [
                   GoRoute(
                     path: 'casos',

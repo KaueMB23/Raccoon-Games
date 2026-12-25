@@ -25,6 +25,9 @@ class RepositorioExemplo implements Repositorio {
   Future<void> sair() async {}
 
   @override
+  Future<void> apagarConta() async {}
+
+  @override
   Future<Feitos?> lerFeitos() async => null;
 
   @override
@@ -63,6 +66,12 @@ class RepositorioExemplo implements Repositorio {
   @override
   Future<Pessoa> desfazerAmizade(String id) async =>
       _pessoas[id] = _pessoas[id]!.semRelacao();
+
+  @override
+  Future<void> bloquear(String id) async => _pessoas.remove(id);
+
+  @override
+  Future<void> desbloquear(String id) async {}
 
   @override
   Future<void> mudarPerfilPublico(bool publico) async {}

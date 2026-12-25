@@ -34,6 +34,11 @@ class ServidorFalso {
   Map? guardado;
   bool perfilPublico = false;
 
+  /// Os ids de quem a pessoa do celular bloqueou.
+  final bloqueados = <String>{};
+  bool sessaoEncerrada = false;
+  bool contaApagada = false;
+
   /// As outras pessoas, cada uma com a relação que tem com a do celular.
   final pessoas = [
     _pessoa('bia', 'Bia', pontos: 20100, relacao: 'recebido'),
@@ -172,7 +177,9 @@ class ServidorFalso {
           ? _json({'sessao': _sessao})
           : _json({'erro': 'login_recusado', 'mensagem': 'Não valeu.'}, 401);
     }
-    if (pedido.headers['Authorization'] != 'Bearer $_sessao') {
+    if (pedido.headers['Authorization'] != 'Bearer $_sessao' ||
+        sessaoEncerrada ||
+        contaApagada) {
       return _json({'erro': 'sem_login', 'mensagem': 'Entre de novo.'}, 401);
     }
     if (_daPessoa(pedido) case final resposta?) return resposta;
@@ -236,12 +243,31 @@ class ServidorFalso {
             for (final pessoa in pessoas)
               if (pessoa['relacao'] != 'nenhuma') pessoa,
           ],
+          'bloqueados': [
+            for (final pessoa in pessoas)
+              if (bloqueados.contains(pessoa['id'])) pessoa,
+          ],
         });
+      case ('PUT', 'bloqueados'):
+        mudar('nenhuma');
+        bloqueados.add(partes[1]);
+        return _json({});
+      case ('DELETE', 'bloqueados'):
+        bloqueados.remove(partes[1]);
+        return _json({});
+      case ('DELETE', 'sessao'):
+        sessaoEncerrada = true;
+        return _json({});
+      case ('DELETE', 'perfil'):
+        contaApagada = true;
+        return _json({});
       case ('GET', 'pessoas') when partes.length == 1:
         final nome = pedido.url.queryParameters['nome']!.toLowerCase();
         return _json([
           for (final pessoa in pessoas)
-            if ('${pessoa['nome']}'.toLowerCase().contains(nome)) pessoa,
+            if ('${pessoa['nome']}'.toLowerCase().contains(nome) &&
+                !bloqueados.contains(pessoa['id']))
+              pessoa,
         ]);
       case ('GET', 'pessoas') when partes.length == 3:
         return _json({

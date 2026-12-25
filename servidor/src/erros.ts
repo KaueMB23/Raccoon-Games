@@ -34,6 +34,13 @@ export const pessoaNaoEncontrada = () =>
 export const jogosEscondidos = () =>
   new ErroDoApp(403, 'jogos_escondidos', 'Essa pessoa não está mostrando os jogos dela.');
 
+export const pedidosDemais = () =>
+  new ErroDoApp(
+    409,
+    'pedidos_demais',
+    'Você já tem muitos pedidos esperando resposta. Cancele algum para pedir outro.',
+  );
+
 /** O perfil é criado quando o app lê a biblioteca. */
 export const semPerfil = () =>
   new ErroDoApp(409, 'sem_perfil', 'Seu perfil ainda não foi criado. Atualize seus jogos.');

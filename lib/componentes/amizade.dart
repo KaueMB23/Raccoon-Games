@@ -109,7 +109,7 @@ class BotaoDeAdicionar extends StatelessWidget {
   final bool largo;
 
   @override
-  Widget build(BuildContext context) => _UmDeCadaVez(
+  Widget build(BuildContext context) => UmDeCadaVez(
     construir: (fazer) {
       Future<void> adicionar() => fazer(() => _adicionar(context, pessoa));
       return largo
@@ -136,7 +136,7 @@ class RespostaAoPedido extends StatelessWidget {
   final Pessoa pessoa;
 
   @override
-  Widget build(BuildContext context) => _UmDeCadaVez(
+  Widget build(BuildContext context) => UmDeCadaVez(
     construir: (fazer) => Row(
       spacing: 10,
       children: [
@@ -185,37 +185,18 @@ class AcoesDaAmizade extends StatelessWidget {
       'Vocês são amigos',
       acao: 'Desfazer amizade',
       aoTocar: () async {
-        if (await _confirmar(context, pessoa) && context.mounted) {
-          await _desfazer(context, pessoa);
-        }
+        final confirmou = await confirmar(
+          context,
+          titulo: 'Desfazer amizade?',
+          texto:
+              '${pessoa.nome} sai da sua lista de amigos, e você sai da lista '
+              'de ${pessoa.nome}. Para voltar, é preciso um novo pedido.',
+          sim: 'Desfazer',
+        );
+        if (confirmou && context.mounted) await _desfazer(context, pessoa);
       },
     ),
   };
-
-  static Future<bool> _confirmar(BuildContext context, Pessoa pessoa) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: Cores.cartao,
-          title: Text('Desfazer amizade?', style: Textos.secao),
-          content: Text(
-            '${pessoa.nome} sai da sua lista de amigos, e você sai da lista de '
-            '${pessoa.nome}. Para voltar, é preciso um novo pedido.',
-            style: Textos.corpo,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Desfazer'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
 }
 
 class _Situacao extends StatelessWidget {
@@ -226,13 +207,71 @@ class _Situacao extends StatelessWidget {
   final Future<void> Function() aoTocar;
 
   @override
-  Widget build(BuildContext context) => _UmDeCadaVez(
+  Widget build(BuildContext context) => UmDeCadaVez(
     construir: (fazer) => Row(
       spacing: 8,
       children: [
         Icone(Icones.certo, tamanho: 20, cor: Cores.lavanda),
         Expanded(child: Text(texto, style: Textos.corpoForte)),
         BotaoDeTexto(acao, aoTocar: () => fazer(aoTocar)),
+      ],
+    ),
+  );
+}
+
+/// Bloqueia [pessoa] e volta para a lista de amigos.
+class BotaoDeBloquear extends StatelessWidget {
+  const BotaoDeBloquear(this.pessoa, {super.key});
+
+  final Pessoa pessoa;
+
+  Future<void> _bloquear(BuildContext context) async {
+    final confirmou = await confirmar(
+      context,
+      titulo: 'Bloquear ${pessoa.nome}?',
+      texto:
+          'Vocês deixam de ser amigos e não se acham mais no app. '
+          '${pessoa.nome} não recebe aviso. Dá para desbloquear em Amigos.',
+      sim: 'Bloquear',
+    );
+    if (!confirmou || !context.mounted) return;
+    final amizades = EstadoDoApp.ler(context).amizades;
+    if (!await tentar(context, () => amizades.bloquear(pessoa))) return;
+    if (!context.mounted) return;
+    avisar(context, 'Você bloqueou ${pessoa.nome}.');
+    context.go(Rotas.amigos);
+  }
+
+  @override
+  Widget build(BuildContext context) => UmDeCadaVez(
+    construir: (fazer) => BotaoDeTexto(
+      'Bloquear',
+      aoTocar: () => fazer(() => _bloquear(context)),
+    ),
+  );
+}
+
+/// Alguém que a pessoa bloqueou, com o botão para voltar atrás.
+class LinhaDeBloqueio extends StatelessWidget {
+  const LinhaDeBloqueio(this.pessoa, {super.key});
+
+  final Pessoa pessoa;
+
+  @override
+  Widget build(BuildContext context) => UmDeCadaVez(
+    construir: (fazer) => Row(
+      spacing: 12,
+      children: [
+        Expanded(child: Text(pessoa.nome, style: Textos.nomeDoJogo)),
+        BotaoDeTexto(
+          'Desbloquear',
+          aoTocar: () => fazer(
+            () => tentar(
+              context,
+              () => EstadoDoApp.ler(context).amizades.desbloquear(pessoa),
+            ),
+          ),
+        ),
       ],
     ),
   );
@@ -254,8 +293,8 @@ Future<void> _desfazer(BuildContext context, Pessoa pessoa) =>
     tentar(context, () => EstadoDoApp.ler(context).amizades.desfazer(pessoa));
 
 /// Ignora novos toques enquanto o servidor não responde ao primeiro.
-class _UmDeCadaVez extends StatefulWidget {
-  const _UmDeCadaVez({required this.construir});
+class UmDeCadaVez extends StatefulWidget {
+  const UmDeCadaVez({super.key, required this.construir});
 
   final Widget Function(
     Future<void> Function(Future<void> Function() acao) fazer,
@@ -263,10 +302,10 @@ class _UmDeCadaVez extends StatefulWidget {
   construir;
 
   @override
-  State<_UmDeCadaVez> createState() => _UmDeCadaVezState();
+  State<UmDeCadaVez> createState() => _UmDeCadaVezState();
 }
 
-class _UmDeCadaVezState extends State<_UmDeCadaVez> {
+class _UmDeCadaVezState extends State<UmDeCadaVez> {
   bool _fazendo = false;
 
   Future<void> _fazer(Future<void> Function() acao) async {

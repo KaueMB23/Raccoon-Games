@@ -1,4 +1,4 @@
-import { assinar, conferir, resumo } from './assinatura.ts';
+import { assinar, conferir, marcaDe, resumo } from './assinatura.ts';
 import { ErroDoApp, steamForaDoAr } from './erros.ts';
 
 /**
@@ -14,7 +14,23 @@ const OPENID = 'http://specs.openid.net/auth/2.0';
 const APP = 'com.raccoongames.app://steam';
 
 const VALIDADE_DO_CODIGO = 2 * 60;
-const VALIDADE_DA_SESSAO = 180 * 24 * 60 * 60;
+
+/** Em segundos. */
+export const VALIDADE_DA_SESSAO = 180 * 24 * 60 * 60;
+
+/** Quem está pedindo, tirado do cabeçalho que o servidor assinou. */
+export interface Sessao {
+  /** Número da conta Steam. */
+  conta: string;
+  /** A conta sem dizer qual é. */
+  marca: string;
+  /** Identifica esta sessão, sem servir para entrar com ela. */
+  chave: string;
+  /** Quando a pessoa entrou, em segundos. */
+  emitida: number;
+}
+
+export const agora = () => Math.floor(Date.now() / 1000);
 
 /** Campos que a Steam precisa ter assinado para a resposta valer. */
 const ASSINADOS = ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce'];
@@ -78,14 +94,23 @@ export async function abrirSessao(
   if (!dados?.conta || typeof segredo !== 'string' || (await resumo(segredo)) !== dados.desafio) {
     throw new ErroDoApp(401, 'login_recusado', 'O login não valeu. Tente entrar de novo.');
   }
-  return {
-    sessao: await assinar(segredoDoServidor, 'sessao', { conta: dados.conta }, VALIDADE_DA_SESSAO),
-  };
+  const sessao = { conta: dados.conta, emitida: `${agora()}` };
+  return { sessao: await assinar(segredoDoServidor, 'sessao', sessao, VALIDADE_DA_SESSAO) };
 }
 
-/** Número da conta Steam de quem está pedindo, ou nulo sem sessão válida. */
-export async function contaDaSessao(pedido: Request, segredoDoServidor: string): Promise<string | null> {
-  const sessao = /^Bearer (.+)$/.exec(pedido.headers.get('Authorization') ?? '')?.[1];
-  if (!sessao) return null;
-  return (await conferir(segredoDoServidor, 'sessao', sessao))?.conta ?? null;
+/**
+ * Nula sem uma sessão assinada e no prazo. Se ela foi encerrada antes disso, quem
+ * sabe é `Pessoas.encerrada`.
+ */
+export async function sessaoDe(pedido: Request, segredoDoServidor: string): Promise<Sessao | null> {
+  const texto = /^Bearer (.+)$/.exec(pedido.headers.get('Authorization') ?? '')?.[1];
+  const dados = texto ? await conferir(segredoDoServidor, 'sessao', texto) : null;
+  if (!texto || !dados?.conta) return null;
+  return {
+    conta: dados.conta,
+    marca: await marcaDe(segredoDoServidor, dados.conta),
+    chave: await resumo(texto),
+    // As sessões criadas até a versão 0.4.2 não dizem quando começaram.
+    emitida: Number(dados.emitida ?? 0),
+  };
 }

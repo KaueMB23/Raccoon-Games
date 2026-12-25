@@ -137,6 +137,13 @@ class _TelaAmigosState extends State<TelaAmigos> {
           Text('Esperando resposta', style: Textos.secao),
           _Pessoas(enviados),
         ],
+        if (amizades.bloqueadas case final bloqueadas
+            when bloqueadas.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text('Quem você bloqueou', style: Textos.secao),
+          for (final pessoa in bloqueadas)
+            LinhaDeBloqueio(pessoa, key: ValueKey(pessoa.id)),
+        ],
       ],
     );
   }

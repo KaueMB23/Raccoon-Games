@@ -501,6 +501,34 @@ void avisar(BuildContext context, String texto, {VoidCallback? desfazer}) {
     );
 }
 
+/// Pergunta antes de algo que a pessoa pode não querer. [sim] diz o que o botão
+/// faz.
+Future<bool> confirmar(
+  BuildContext context, {
+  required String titulo,
+  required String texto,
+  required String sim,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Cores.cartao,
+        title: Text(titulo, style: Textos.secao),
+        content: Text(texto, style: Textos.corpo),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(sim),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
 /// Abre [pagina] no navegador ou no aplicativo dela.
 Future<void> abrirPagina(BuildContext context, Uri pagina) async {
   final abriu = await launchUrl(

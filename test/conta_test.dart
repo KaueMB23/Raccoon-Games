@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:raccoon_games/dados/modelos.dart';
 
 import 'apoio.dart';
 import 'servidor_falso.dart';
@@ -53,6 +54,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(entrou, isFalse);
     expect(find.text('Conectar depois'), findsOneWidget);
+  });
+
+  testWidgets('apagar a conta tira tudo do servidor e do celular', (
+    tester,
+  ) async {
+    bool? entrou;
+    final servidor = ServidorFalso();
+    final estado = await abrirApp(
+      tester,
+      repositorio: servidor.repositorio,
+      aoEntrarOuSair: (v) => entrou = v,
+    );
+    estado.adicionarAMao('Da Epic', Plataforma.epic);
+    await abrirAba(tester, 'Perfil');
+
+    Future<void> tocar(Finder onde) async {
+      await tester.ensureVisible(onde);
+      await tester.pumpAndSettle();
+      await tester.tap(onde);
+      await tester.pumpAndSettle();
+    }
+
+    await tocar(find.text('Apagar minha conta'));
+    await tocar(find.text('Cancelar'));
+    expect(servidor.contaApagada, isFalse);
+
+    // Se não der, a pessoa continua com tudo.
+    servidor.semInternet = true;
+    await tocar(find.text('Apagar minha conta'));
+    await tocar(find.text('Apagar'));
+    expect(find.textContaining('Confira a internet'), findsOneWidget);
+    expect(estado.temConta, isTrue);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    servidor.semInternet = false;
+    // Nem o que ainda não tinha ido para a conta pode sobrar.
+    servidor.erros['/guardado'] = (502, 'steam_fora_do_ar');
+    estado.adicionarAMao('Outro da Epic', Plataforma.epic);
+    await tocar(find.text('Apagar minha conta'));
+    await tocar(find.text('Apagar'));
+    expect(servidor.contaApagada, isTrue);
+    expect(entrou, isFalse);
+    expect(estado.temConta, isFalse);
+    expect(estado.jogos, isEmpty);
+    expect(await servidor.repositorio.temConta(), isFalse);
+    expect(find.text('Conectar depois'), findsOneWidget);
+  });
+
+  testWidgets('sair encerra a sessão, e sem internet sai do mesmo jeito', (
+    tester,
+  ) async {
+    final servidor = ServidorFalso();
+    await servidor.repositorio.sair();
+    expect(servidor.sessaoEncerrada, isTrue);
+    expect(await servidor.repositorio.temConta(), isFalse);
+
+    final semInternet = ServidorFalso()..semInternet = true;
+    await semInternet.repositorio.sair();
+    expect(await semInternet.repositorio.temConta(), isFalse);
   });
 
   testWidgets('sem conta, o app convida a ligar e aceita jogos à mão', (

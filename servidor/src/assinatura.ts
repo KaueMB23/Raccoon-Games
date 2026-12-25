@@ -61,6 +61,15 @@ export async function conferir(
   }
 }
 
+/**
+ * Um nome para `conta` que não diz qual ela é, mas sai sempre igual. Serve para
+ * lembrar de quem já apagou a conta sem guardar o número dela.
+ */
+export async function marcaDe(segredo: string, conta: string): Promise<string> {
+  const marca = await crypto.subtle.sign('HMAC', await chaveDe(segredo), texto.encode(`marca.${conta}`));
+  return paraBase64Url(new Uint8Array(marca));
+}
+
 /** SHA-256 em base64url, como no PKCE. */
 export async function resumo(segredo: string): Promise<string> {
   return paraBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', texto.encode(segredo))));

@@ -105,6 +105,32 @@ void main() {
     expect(find.text('Gato Quântico'), findsNothing);
   });
 
+  testWidgets('bloquear pelo perfil da pessoa e desbloquear em Amigos', (
+    tester,
+  ) async {
+    final servidor = ServidorFalso();
+    await abrirApp(tester, repositorio: servidor.repositorio);
+    await abrirAba(tester, 'Perfil');
+    await tocar(tester, find.text('1 amigo'));
+    await tocar(tester, find.text('Leo'));
+    await tocar(tester, find.text('Bloquear'));
+    await tocar(tester, find.text('Cancelar'));
+    expect(servidor.bloqueados, isEmpty);
+
+    await tocar(tester, find.text('Bloquear'));
+    await tocar(tester, find.text('Bloquear').last);
+    expect(servidor.bloqueados, {'leo'});
+    expect(find.text('Você bloqueou Leo.'), findsOneWidget);
+    expect(find.text('Seus amigos'), findsOneWidget);
+    expect(find.text('Quem você bloqueou'), findsOneWidget);
+
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tocar(tester, find.text('Desbloquear'));
+    expect(servidor.bloqueados, isEmpty);
+    expect(find.text('Quem você bloqueou'), findsNothing);
+    expect(find.text('Leo'), findsNothing);
+  });
+
   testWidgets('perfil público liga, e volta atrás se não der', (tester) async {
     final servidor = ServidorFalso();
     await abrirApp(tester, repositorio: servidor.repositorio);
@@ -157,6 +183,15 @@ void main() {
         await tocar(tester, find.text(quem).last);
         await tocar(tester, find.bySemanticsLabel('Voltar'));
       }
+      await tocar(tester, find.text('Um Nome Bem Comprido de Verdade').last);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Bloquear'));
+      await tocar(tester, find.text('Bloquear').last);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.fling(find.text('Seus amigos'), const Offset(0, -600), 2000);
+      await tester.pumpAndSettle();
+      expect(find.text('Desbloquear'), findsOneWidget);
     });
   }
 }

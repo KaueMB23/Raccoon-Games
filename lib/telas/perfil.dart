@@ -17,9 +17,14 @@ import '../tema/cores.dart';
 import '../tema/tema.dart';
 
 class TelaPerfil extends StatelessWidget {
-  const TelaPerfil({super.key, required this.aoSair});
+  const TelaPerfil({
+    super.key,
+    required this.aoSair,
+    required this.aoApagarConta,
+  });
 
   final VoidCallback aoSair;
+  final Future<void> Function() aoApagarConta;
 
   @override
   Widget build(BuildContext context) {
@@ -101,11 +106,16 @@ class TelaPerfil extends StatelessWidget {
                 aoMudar: (v) => estado.avisarNivel = v,
               ),
               const SizedBox(height: 8),
-              if (estado.temConta)
+              if (estado.temConta) ...[
                 Align(
                   alignment: Alignment.centerLeft,
                   child: BotaoDeTexto('Sair da conta', aoTocar: aoSair),
                 ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _ApagarConta(aoApagarConta),
+                ),
+              ],
               const SizedBox(height: 8),
               Text(
                 'Versão ${Atualizador.of(context).versao}, de teste: os avisos '
@@ -119,6 +129,31 @@ class TelaPerfil extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ApagarConta extends StatelessWidget {
+  const _ApagarConta(this.apagar);
+
+  final Future<void> Function() apagar;
+
+  @override
+  Widget build(BuildContext context) => UmDeCadaVez(
+    construir: (fazer) => BotaoDeTexto(
+      'Apagar minha conta',
+      aoTocar: () => fazer(() async {
+        final confirmou = await confirmar(
+          context,
+          titulo: 'Apagar sua conta?',
+          texto:
+              'Seu perfil, seus amigos, suas reviews e os jogos adicionados à '
+              'mão somem do Raccoon Games para sempre. Sua conta da Steam não '
+              'muda.',
+          sim: 'Apagar',
+        );
+        if (confirmou && context.mounted) await tentar(context, apagar);
+      }),
+    ),
+  );
 }
 
 /// Onde estão os jogos adicionados à mão e as reviews.
