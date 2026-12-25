@@ -39,18 +39,18 @@ export interface Pessoa extends Resumo {
   mostraJogos: boolean;
 }
 
-/** O que a Steam confirmou de um jogo quando a review foi escrita. */
-interface ConferidoNaSteam {
+/** O que a loja confirmou de um jogo quando a review foi escrita. */
+interface Conferido {
   capa: string | null;
   minutos: number | null;
-  /** Nulas se o jogo não tem conquistas ou a Steam não deixou ver. */
+  /** Nulas se o jogo não tem conquistas ou a loja não deixou ver. */
   ganhas: number | null;
   total: number | null;
 }
 
-export type ReviewConferida = ReviewDaCopia & ConferidoNaSteam;
+export type ReviewConferida = ReviewDaCopia & Conferido;
 
-export interface Review extends Omit<ReviewDaCopia, 'origem'>, ConferidoNaSteam {
+export interface Review extends Omit<ReviewDaCopia, 'origem'>, Conferido {
   id: string;
   /** Nome, foto e pontos de agora, e não de quando a review foi escrita. */
   autor: Pick<Pessoa, 'id' | 'nome' | 'foto' | 'pontos'>;

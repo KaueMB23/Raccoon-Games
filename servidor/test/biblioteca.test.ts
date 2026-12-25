@@ -102,14 +102,16 @@ test('biblioteca soma os pontos de todos os jogos', async () => {
         nome: 'Novo',
         minutos: 90,
         capa: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/20/capa.jpg?t=1',
+        aberto: 9,
         total: 4,
         conquistas: [
           { nome: 'Difícil', raridade: 'ultraRara' },
           { nome: 'Fácil', raridade: 'comum' },
         ],
       },
-      { id: 10, nome: 'Antigo', minutos: 0, capa: null, total: 0, conquistas: [] },
+      { id: 10, nome: 'Antigo', minutos: 0, capa: null, aberto: 0, total: 0, conquistas: [] },
     ],
+    xbox: null,
   });
   for (const { url, opcoes } of pedidos) {
     assert.equal((opcoes?.headers as Record<string, string>)['x-webapi-key'], 'chave-de-teste');

@@ -16,10 +16,16 @@ class RepositorioExemplo implements Repositorio {
 
   /// O exemplo já traz tudo na lista.
   @override
-  Future<Detalhes?> detalhar(Jogo jogo) async => null;
+  Future<List<Detalhes>> detalhar(Jogo jogo) async => const [];
 
   @override
   Future<bool> entrarNaSteam() async => true;
+
+  @override
+  Future<bool> ligarXbox() async => true;
+
+  @override
+  Future<void> desligarXbox() async {}
 
   @override
   Future<void> sair() async {}

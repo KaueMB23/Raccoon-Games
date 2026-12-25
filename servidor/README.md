@@ -1,11 +1,11 @@
 # Servidor do Raccoon Games
 
-Fica entre o app e a Steam, porque a chave da Steam não pode ir dentro do
-aplicativo. Também guarda quem usa o app, as amizades, as reviews e uma cópia do
+Fica entre o app e as lojas, porque a chave da Steam e o segredo da Microsoft não
+podem ir dentro do aplicativo. Também guarda quem usa o app, as amizades, as reviews e uma cópia do
 que cada um fez no app. Roda no [Cloudflare Workers](https://developers.cloudflare.com/workers/).
 
-A conta no app é a da Steam. A senha dela nunca passa por aqui, só pela página da
-Steam. O registro de cada pedido na Cloudflare, que levaria o IP e a conta Steam,
+A conta no app é a da Steam, e a do Xbox é ligada a ela. As senhas nunca passam por
+aqui, só pelas páginas da Steam e da Microsoft. O registro de cada pedido na Cloudflare, que levaria o IP e a conta Steam,
 fica desligado em `wrangler.jsonc`; só os erros são registrados.
 
 ## O que ele responde
@@ -15,12 +15,17 @@ fica desligado em `wrangler.jsonc`; só os erros são registrados.
 | `GET /steam/entrar?desafio=` | Abre a página de login da Steam |
 | `GET /steam/volta` | A Steam devolve a pessoa aqui, e ele reabre o app com um código |
 | `POST /steam/sessao` | Troca `{ codigo, segredo }` por `{ sessao }`, que vale 180 dias |
-| `GET /biblioteca` | Perfil, jogos, conquistas ganhas com raridade, pontos do nível e as próximas caçadas |
+| `GET /xbox/entrar?desafio=` | Abre a página de login da Microsoft |
+| `GET /xbox/volta` | A Microsoft devolve a pessoa aqui, e ele reabre o app com um código |
+| `PUT /xbox` | Liga o Xbox à conta com `{ codigo, segredo }` e devolve `{ gamertag }` |
+| `DELETE /xbox` | Desliga o Xbox e apaga tudo o que veio dele |
+| `GET /xbox/{id}` | O mesmo que `/jogos/{id}`, para um jogo do Xbox |
+| `GET /biblioteca` | Perfil, jogos, conquistas ganhas com raridade, pontos do nível e as próximas caçadas. Em `xbox` vem o mesmo da conta do Xbox, ou nulo se não há uma ligada |
 | `GET /desejos` | Lista de desejos com preço em reais (centavos) e link da loja |
 | `GET /jogos/{id}` | Descrição do jogo, conquistas ganhas e as que faltam |
 | `GET /pessoas?nome=` | Até 20 pessoas com esse pedaço no nome, sem ligar para acentos |
 | `GET /pessoas/{id}` | O perfil de uma pessoa |
-| `GET /pessoas/{id}/jogos` | Os jogos dela, com o progresso em cada um |
+| `GET /pessoas/{id}/jogos` | Os jogos dela, com o progresso em cada um. Os do Xbox vêm em `xbox` |
 | `GET /amigos` | Amigos, pedidos recebidos e enviados, quem a pessoa bloqueou e se o próprio perfil é público |
 | `PUT /amigos/{id}` | Pede amizade, até 50 sem resposta. Se a outra pessoa já tinha pedido, aceita |
 | `DELETE /amigos/{id}` | Desfaz a amizade, recusa o pedido ou cancela o que enviou |
@@ -43,21 +48,38 @@ vem em `pontosAcimaDoLimite`. Em `cacadas`, para os últimos jogos abertos, vêm
 três conquistas que mais compensam tentar: as que valem mais pontos entre as que
 bastante gente já ganhou.
 
-Tudo depois de `/steam/sessao` pede o cabeçalho `Authorization: Bearer {sessao}`, e
+Tudo depois de `/xbox/volta` pede o cabeçalho `Authorization: Bearer {sessao}`, e
 é dele que sai quem está pedindo. Erros vêm como `{ erro, mensagem }`. Os que o app
 precisa tratar são `sem_login`, `perfil_privado`, `steam_fora_do_ar` e
-`muitos_pedidos`.
+`muitos_pedidos`. O Xbox fora do ar não dá erro em `/biblioteca`: vem a última
+leitura.
 
 A lista de desejos vem vazia também quando o perfil é privado: a Steam não avisa
 a diferença.
+
+## Xbox
+
+Os campos de `xbox` ficam separados dos da Steam porque as versões até a 0.5.1 só
+conhecem os da Steam. Um jogo que está nas duas contas traz em `steam` o número dele
+lá. Os dois são o mesmo se o nome for igual sem contar acentos, símbolos e
+maiúsculas. Neles, a conquista com o mesmo nome vale pontos uma vez só, na Steam, e
+o limite de 3.000 pontos é um para os dois.
+
+Cada leitura só pede ao Xbox as conquistas dos jogos que mudaram desde a última. Na
+primeira, uma conta muito grande pode não caber nos pedidos que a Cloudflare deixa
+fazer. O que faltou vem nas leituras seguintes, e `faltaLer` diz quantos jogos são.
+
+`vencida` quer dizer que a Microsoft não aceita mais o acesso, e a pessoa precisa
+entrar de novo. Acontece se ela tirar a permissão ou ficar uns três meses sem abrir
+o app.
 
 ## Reviews
 
 O app não publica uma review por vez: ele manda a cópia inteira, e o servidor põe
 no ar as que mudaram e tira as que sumiram. Do que veio do celular só valem nota,
 texto, spoiler, jogo e plataforma. Conquistas, horas e capa são lidas da Steam na
-hora de publicar, e ficam vazias se ela não confirmar ou se o jogo foi adicionado
-à mão. Se a Steam não responder, `publicado` volta falso e o app manda de novo na
+hora de publicar, ou da última leitura do Xbox, e ficam vazias se a loja não
+confirmar ou se o jogo foi adicionado à mão. Se a Steam não responder, `publicado` volta falso e o app manda de novo na
 próxima atualização.
 
 Ficam de fora as reviews sem `escrita`, a data que o app põe a partir da versão
@@ -82,6 +104,12 @@ nada no painel.
 - **Reviews** que todo mundo vê, quem achou cada uma útil e quem a denunciou.
 - **Bloqueios**: quem bloqueou quem.
 - **Sessões encerradas**, até o dia em que venceriam sozinhas.
+
+Quem liga o Xbox tem um Durable Object só seu, em `src/conta_xbox.ts`, com o número
+e o nome da conta do Xbox, os jogos, as conquistas e a renovação do acesso, trancada
+com o `SEGREDO_DA_SESSAO`. O nome no Xbox só aparece para a própria pessoa. Desligar
+o Xbox apaga tudo dali. A permissão dada ao app continua listada na conta Microsoft
+até a pessoa tirá-la, mas o servidor já não tem como usá-la.
 
 `DELETE /perfil` apaga tudo isso. De quem apagou a conta sobra só uma marca, feita
 com o `SEGREDO_DA_SESSAO`, que não diz qual era a conta. Ela fica por 180 dias para
@@ -116,13 +144,17 @@ deve ser pedido: ele vale como a senha.
 5. Guarde a `sessao` no armazenamento seguro do celular. Para desligar a conta,
    chame `DELETE /sessao` e apague-a.
 
+O do Xbox é igual, com `/xbox/entrar`, a volta em `com.raccoongames.app://xbox` e o
+`codigo` e o `segredo` em `PUT /xbox`, já com a sessão da Steam. Se o servidor não
+tiver os segredos do Xbox, o app reabre com `?erro=xbox_desligado`.
+
 ## Rodar e testar
 
 Precisa do Node 22.18 ou mais novo.
 
 ```sh
 npm ci
-npm test        # testes, com a Steam fingida
+npm test        # testes, com as lojas fingidas
 npm run tipos   # confere os tipos
 npm run dev     # servidor local, lendo os segredos de .dev.vars
 ```
@@ -134,9 +166,18 @@ Nenhum deles entra neste repositório, que é público.
 | Nome | O que é |
 | --- | --- |
 | `CHAVE_STEAM` | Chave criada em <https://steamcommunity.com/dev/apikey> |
-| `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo e solta os bloqueios de quem apagou a conta |
+| `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo, também do Xbox, e solta os bloqueios de quem apagou a conta |
 | `CONTA_DO_CRIADOR` | Opcional. Número da conta Steam (17 dígitos) de quem criou o app, a única que pode destacar a própria review e que cuida das denúncias. Crie como segredo: uma variável comum some na publicação seguinte |
+| `APP_DO_XBOX` | Opcional. Application (client) ID do cadastro na Microsoft. Também como segredo |
+| `SEGREDO_DO_XBOX` | Opcional. O valor (Value) do segredo criado nesse cadastro. Vence em no máximo dois anos: anote a data e troque antes |
 | `CODIGO_DA_PSN` | Opcional. Código `npsso` da conta da PSN que é só do app, para o teste do PlayStation. Vence em uns 2 meses |
+
+O cadastro na Microsoft é feito em <https://entra.microsoft.com>, em **App
+registrations > New registration**, só para contas pessoais (*Personal accounts
+only*), com um endereço de volta do tipo **Web** igual a
+`https://endereco-do-servidor/xbox/volta`. O segredo fica em **Certificates &
+secrets**. Sem os dois, o resto do app funciona e o botão do Xbox avisa que a ligação
+ainda não está pronta.
 
 ## Publicar
 
@@ -158,5 +199,9 @@ Sem os dois primeiros segredos, o servidor responde erro 500 a tudo e diz qual d
 - O plano grátis da Cloudflare dá 10 ms de processamento por pedido. Uma conta de
   152 jogos gastou uns 5 ms no computador de teste, então contas bem maiores
   podem precisar do plano pago.
+- O Xbox é lido com até 48 pedidos por vez, porque a Cloudflare grátis para em 50. A
+  Microsoft só documenta o login e as conquistas dos jogos do Xbox One em diante. A
+  lista de jogos, o tempo de jogo e o Xbox 360 usam o que o app dela usa, e podem
+  mudar sem aviso. Os termos dela só deixam usar esses dados sem fins comerciais.
 - A consulta que traz as conquistas de muitos jogos de uma vez não é documentada
   pela Steam. A saída, se ela sumir, está anotada em `src/steam.ts`.

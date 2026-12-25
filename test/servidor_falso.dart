@@ -205,10 +205,88 @@ class ServidorFalso {
   Future<String> _navegador(Uri pagina) async {
     if (desistirDoLogin) throw PlatformException(code: 'CANCELED');
     _desafio = pagina.queryParameters['desafio'];
-    return loginRecusado || pagina.path != '/steam/entrar'
-        ? 'com.raccoongames.app://steam?erro=login_recusado'
-        : 'com.raccoongames.app://steam?codigo=codigo-valido';
+    final loja = RegExp(r'^/(steam|xbox)/entrar$').firstMatch(pagina.path)![1];
+    return loginRecusado
+        ? 'com.raccoongames.app://$loja?erro=login_recusado'
+        : 'com.raccoongames.app://$loja?codigo=codigo-valido';
   }
+
+  /// O código e o segredo são os do login que o celular acabou de fazer.
+  bool _loginVale(http.Request pedido) {
+    final {'codigo': codigo, 'segredo': segredo} =
+        jsonDecode(pedido.body) as Map;
+    final resumo = base64Url
+        .encode(sha256.convert(utf8.encode(segredo as String)).bytes)
+        .replaceAll('=', '');
+    return codigo == 'codigo-valido' && resumo == _desafio;
+  }
+
+  /// Entra em [conta] quando a pessoa liga o Xbox: um jogo que ela também tem na
+  /// Steam e um só de lá.
+  final xbox = <String, Object?>{
+    'gamertag': 'Téo no Xbox',
+    'vencida': false,
+    'faltaLer': 0,
+    'pontos': 85,
+    'pontosAcimaDoLimite': 0,
+    'conquistasPorRaridade': {
+      'ultraRara': 0,
+      'rara': 1,
+      'incomum': 1,
+      'comum': 0,
+    },
+    'recentes': [
+      {
+        'nome': 'Decolagem',
+        'raridade': 'incomum',
+        'ganhaEm': 1800000000,
+        'jogo': 'Foguete',
+      },
+    ],
+    'cacadas': [
+      {
+        'id': '900',
+        'pontos': 60,
+        'conquistas': [
+          {'nome': 'Pouso', 'raridade': 'rara', 'comoGanhar': 'Pouse'},
+        ],
+      },
+      {
+        'id': '901',
+        'pontos': 10,
+        'conquistas': [
+          {'nome': 'Outra', 'raridade': 'comum', 'comoGanhar': 'Tente'},
+        ],
+      },
+    ],
+    'jogos': [
+      {
+        'id': '900',
+        'steam': null,
+        'nome': 'Foguete',
+        'minutos': null,
+        'capa': null,
+        'aberto': 1800000000,
+        'total': 2,
+        'conquistas': [
+          {'nome': 'Decolagem', 'raridade': 'incomum'},
+        ],
+      },
+      {
+        'id': '901',
+        'steam': 10,
+        'nome': 'Gato Quântico®',
+        'minutos': 90,
+        'capa': null,
+        'aberto': 1600000000,
+        'total': 5,
+        'conquistas': [
+          {'nome': 'Miau', 'raridade': 'comum'},
+          {'nome': 'Só aqui', 'raridade': 'rara'},
+        ],
+      },
+    ],
+  };
 
   Future<http.Response> _responder(http.Request pedido) async {
     final caminho = pedido.url.path;
@@ -219,12 +297,7 @@ class ServidorFalso {
       return _json({'erro': erro, 'mensagem': 'Mensagem de $erro.'}, status);
     }
     if (caminho == '/steam/sessao') {
-      final {'codigo': codigo, 'segredo': segredo} =
-          jsonDecode(pedido.body) as Map;
-      final resumo = base64Url
-          .encode(sha256.convert(utf8.encode(segredo as String)).bytes)
-          .replaceAll('=', '');
-      return codigo == 'codigo-valido' && resumo == _desafio
+      return _loginVale(pedido)
           ? _json({'sessao': _sessao})
           : _json({'erro': 'login_recusado', 'mensagem': 'Não valeu.'}, 401);
     }
@@ -232,6 +305,12 @@ class ServidorFalso {
         sessaoEncerrada ||
         contaApagada) {
       return _json({'erro': 'sem_login', 'mensagem': 'Entre de novo.'}, 401);
+    }
+    if (caminho == '/xbox') {
+      conta['xbox'] = pedido.method == 'PUT' && _loginVale(pedido)
+          ? xbox
+          : null;
+      return _json({});
     }
     if (_daPessoa(pedido) case final resposta?) return resposta;
     return switch (caminho) {
@@ -250,6 +329,16 @@ class ServidorFalso {
         'ganhas': <Object>[],
         'faltam': [
           {'nome': 'Observador', 'raridade': 'rara', 'comoGanhar': 'Olhe'},
+        ],
+      }),
+      '/xbox/900' || '/xbox/901' => _json({
+        'nome': 'Foguete',
+        'genero': 'Simulação',
+        'ano': 2018,
+        'descricao': 'Do Xbox.',
+        'cena': null,
+        'faltam': [
+          {'nome': 'Pouso', 'raridade': 'rara', 'comoGanhar': 'Pouse'},
         ],
       }),
       '/jogos/30' => _json({

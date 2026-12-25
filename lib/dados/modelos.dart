@@ -17,9 +17,6 @@ enum Plataforma {
   /// adiciona os jogos à mão, e eles não dão pontos de nível.
   final bool temLigacao;
 
-  /// A ligação já funciona. A do Xbox fica para depois.
-  bool get disponivel => this == steam;
-
   static final comLigacao = values.where((p) => p.temLigacao).toList();
   static final semLigacao = values.where((p) => !p.temLigacao).toList();
 
@@ -96,11 +93,18 @@ class Progresso {
 /// adicionou. Sem nenhum dos dois, ela não tem o jogo nesta plataforma.
 @immutable
 class Edicao {
-  const Edicao(this.plataforma, [this.progresso]) : aMao = false;
+  const Edicao(this.plataforma, [this.progresso]) : aMao = false, id = null;
 
-  const Edicao.aMao(this.plataforma) : progresso = null, aMao = true;
+  /// Com o número do jogo nesta plataforma, para pedir os detalhes dele.
+  const Edicao.daConta(this.plataforma, Progresso this.progresso, {this.id})
+    : aMao = false;
+
+  const Edicao.aMao(this.plataforma) : progresso = null, aMao = true, id = null;
 
   final Plataforma plataforma;
+
+  /// Só as do Xbox têm. Na Steam, é o id do próprio [Jogo].
+  final String? id;
   final Progresso? progresso;
   final bool aMao;
 
@@ -213,7 +217,11 @@ class Jogo {
       for (final e in edicoes)
         if (e.progresso case final progresso?
             when e.plataforma == detalhes.plataforma)
-          Edicao(e.plataforma, progresso.comFaltam(detalhes.faltam))
+          Edicao.daConta(
+            e.plataforma,
+            progresso.comFaltam(detalhes.faltam),
+            id: e.id,
+          )
         else
           e,
     ],
@@ -342,7 +350,7 @@ class Review {
   final int? horas;
 
   /// Conquistas do autor no jogo quando ele escreveu, para dar peso à opinião.
-  /// Nas dos outros, quem preenche é o servidor, com o que a Steam informa.
+  /// Nas dos outros, quem preenche é o servidor, com o que a loja informa.
   final int? ganhas;
   final int? total;
 

@@ -1,5 +1,5 @@
 import { assinar, conferir, marcaDe, resumo } from './assinatura.ts';
-import { ErroDoApp, steamForaDoAr } from './erros.ts';
+import { ErroDoApp, loginRecusado, steamForaDoAr } from './erros.ts';
 
 /**
  * Login pela página da própria Steam (OpenID 2.0). A senha nunca passa aqui.
@@ -35,10 +35,13 @@ export const agora = () => Math.floor(Date.now() / 1000);
 /** Campos que a Steam precisa ter assinado para a resposta valer. */
 const ASSINADOS = ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce'];
 
-export function enderecoDeEntrada(origem: string, desafio: string | null): string {
-  if (!desafio || !/^[\w-]{43}$/.test(desafio)) {
-    throw new ErroDoApp(400, 'pedido_invalido', 'Falta o desafio do login.');
-  }
+/** O desafio que o app mandou, se tiver o formato certo. */
+export function conferirDesafio(desafio: string | null): string {
+  if (desafio && /^[\w-]{43}$/.test(desafio)) return desafio;
+  throw new ErroDoApp(400, 'pedido_invalido', 'Falta o desafio do login.');
+}
+
+export function enderecoDeEntrada(origem: string, desafio: string): string {
   const url = new URL(STEAM);
   url.search = new URLSearchParams({
     'openid.ns': OPENID,
@@ -92,7 +95,7 @@ export async function abrirSessao(
   const dados =
     typeof codigo === 'string' ? await conferir(segredoDoServidor, 'codigo', codigo) : null;
   if (!dados?.conta || typeof segredo !== 'string' || (await resumo(segredo)) !== dados.desafio) {
-    throw new ErroDoApp(401, 'login_recusado', 'O login não valeu. Tente entrar de novo.');
+    throw loginRecusado();
   }
   const sessao = { conta: dados.conta, emitida: `${agora()}` };
   return { sessao: await assinar(segredoDoServidor, 'sessao', sessao, VALIDADE_DA_SESSAO) };

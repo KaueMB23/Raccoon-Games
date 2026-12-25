@@ -33,19 +33,24 @@ ConquistaRecente _ganha(
   DateTime quando, {
   String jogo = 'Gato Quântico',
   Raridade raridade = Raridade.rara,
+  Plataforma plataforma = Plataforma.steam,
 }) => ConquistaRecente(
   Conquista(nome, raridade),
   jogo,
-  Plataforma.steam,
+  plataforma,
   ganhaEm: quando,
 );
 
 Biblioteca _conta({
   int pontos = 0,
+  int? noXbox,
   List<Desejo> desejos = const [],
   List<ConquistaRecente> recentes = const [],
 }) => Biblioteca(
-  perfil: Perfil(nome: 'Téo', pontosPorPlataforma: {Plataforma.steam: pontos}),
+  perfil: Perfil(
+    nome: 'Téo',
+    pontosPorPlataforma: {Plataforma.steam: pontos, Plataforma.xbox: ?noXbox},
+  ),
   desejos: desejos,
   recentes: recentes,
 );
@@ -65,6 +70,33 @@ List<List<Aviso>> _leituras(List<Biblioteca> contas) {
 
 void main() {
   group('novidades', () {
+    test('ligar o Xbox não avisa do que a pessoa já tinha lá', () {
+      ConquistaRecente noXbox(String nome, int hora) => _ganha(
+        nome,
+        _agora.add(Duration(hours: hora)),
+        plataforma: Plataforma.xbox,
+      );
+      final daSteam = _ganha('Antiga', _agora);
+      final [_, semLer, ligou, depois] = _leituras([
+        _conta(pontos: 100, recentes: [daSteam]),
+        // Ligada, mas o Xbox ainda não respondeu.
+        _conta(pontos: 100, noXbox: 0, recentes: [daSteam]),
+        _conta(
+          pontos: 100,
+          noXbox: 9000,
+          recentes: [noXbox('Velha', 1), daSteam],
+        ),
+        _conta(
+          pontos: 100,
+          noXbox: 9060,
+          recentes: [noXbox('Nova', 2), noXbox('Velha', 1), daSteam],
+        ),
+      ]);
+      expect(semLer, isEmpty);
+      expect(ligou, isEmpty);
+      expect(depois.first.titulo, 'Conquista nova: Nova');
+    });
+
     test('na primeira leitura, só as promoções são novidade', () {
       final [primeira, segunda] = _leituras([
         for (var i = 0; i < 2; i++)

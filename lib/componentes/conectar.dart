@@ -1,20 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/estado.dart';
+import '../dados/modelos.dart';
 import '../dados/repositorio.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 import 'blocos.dart';
 
-/// Botão que abre o login da Steam no navegador e avisa se algo der errado.
-class BotaoDaSteam extends StatefulWidget {
-  const BotaoDaSteam({
+/// Botão que abre o login da Steam ou do Xbox no navegador e avisa se algo der
+/// errado.
+class BotaoDeConectar extends StatefulWidget {
+  const BotaoDeConectar({
     super.key,
+    this.plataforma = Plataforma.steam,
     this.texto = 'Conectar',
     this.largo = false,
     this.aoEntrar,
   });
 
+  final Plataforma plataforma;
   final String texto;
   final bool largo;
 
@@ -22,17 +26,20 @@ class BotaoDaSteam extends StatefulWidget {
   final VoidCallback? aoEntrar;
 
   @override
-  State<BotaoDaSteam> createState() => _BotaoDaSteamState();
+  State<BotaoDeConectar> createState() => _BotaoDeConectarState();
 }
 
-class _BotaoDaSteamState extends State<BotaoDaSteam> {
+class _BotaoDeConectarState extends State<BotaoDeConectar> {
   bool _abrindo = false;
 
   Future<void> _entrar() async {
     if (_abrindo) return;
     setState(() => _abrindo = true);
     try {
-      final entrou = await EstadoDoApp.ler(context).entrarNaSteam();
+      final estado = EstadoDoApp.ler(context);
+      final entrou = widget.plataforma == Plataforma.xbox
+          ? await estado.ligarXbox()
+          : await estado.entrarNaSteam();
       if (entrou) widget.aoEntrar?.call();
     } on ErroDeDados catch (erro) {
       if (mounted) avisar(context, erro.mensagem);
@@ -72,7 +79,7 @@ class ConviteDaSteam extends StatelessWidget {
         const SizedBox(height: 6),
         Text(motivo, style: Textos.corpo.copyWith(color: Cores.textoSuave)),
         const SizedBox(height: 14),
-        const BotaoDaSteam(texto: 'Entrar com a Steam', largo: true),
+        const BotaoDeConectar(texto: 'Entrar com a Steam', largo: true),
       ],
     ),
   );

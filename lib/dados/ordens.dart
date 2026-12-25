@@ -23,7 +23,11 @@ enum SituacaoDoJogo implements Opcao {
   bool vale(Jogo jogo) {
     final progresso = jogo.edicaoPrincipal.progresso;
     // Jogos antigos da Steam podem ter conquistas e nenhuma hora.
-    final nuncaJogado = jogo.horas == null && progresso?.ganhas == 0;
+    // O Xbox só lista os que a pessoa já abriu, mesmo sem dizer as horas.
+    final nuncaJogado =
+        jogo.horas == null &&
+        progresso?.ganhas == 0 &&
+        !jogo.estaEm(Plataforma.xbox);
     return switch (this) {
       todos => true,
       nuncaJogados => nuncaJogado,

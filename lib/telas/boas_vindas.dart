@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../componentes/blocos.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
-import '../componentes/ligar_steam.dart';
+import '../componentes/conectar.dart';
 import '../componentes/mascote.dart';
 import '../dados/modelos.dart';
 import '../tema/cores.dart';
@@ -35,9 +35,9 @@ class TelaBoasVindas extends StatelessWidget {
                 for (final plataforma in Plataforma.comLigacao) ...[
                   _LinhaDaPlataforma(
                     plataforma,
-                    acao: plataforma.disponivel
-                        ? BotaoDaSteam(aoEntrar: aoContinuar)
-                        : Text('Em breve', style: Textos.pequeno),
+                    acao: plataforma == Plataforma.steam
+                        ? BotaoDeConectar(aoEntrar: aoContinuar)
+                        : Text('Depois, no Perfil', style: Textos.pequeno),
                   ),
                   const Divisoria(),
                 ],

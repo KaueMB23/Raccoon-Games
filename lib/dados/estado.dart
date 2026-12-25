@@ -56,7 +56,7 @@ class EstadoDoApp extends ChangeNotifier {
   /// id da review.
   final _uteis = <String, bool>{};
 
-  final _detalhes = <String, Detalhes>{};
+  final _detalhes = <String, List<Detalhes>>{};
 
   /// Jogos já detalhados desde a última atualização.
   final _detalhados = <String>{};
@@ -181,7 +181,7 @@ class EstadoDoApp extends ChangeNotifier {
         for (final c in edicao.progresso?.conquistas ?? const <Conquista>[])
           c.nome,
     };
-    return jogo.comDetalhes(antes.sem(ganhas));
+    return antes.fold(jogo, (jogo, d) => jogo.comDetalhes(d.sem(ganhas)));
   }
 
   /// Abre o login da Steam e começa a ler a conta. Falso se a pessoa desistiu.
@@ -189,6 +189,19 @@ class EstadoDoApp extends ChangeNotifier {
     if (!await _repositorio.entrarNaSteam()) return false;
     unawaited(atualizar());
     return true;
+  }
+
+  /// Abre o login do Xbox e soma os jogos dele. Falso se a pessoa desistiu.
+  Future<bool> ligarXbox() async {
+    if (!await _repositorio.ligarXbox()) return false;
+    unawaited(atualizar());
+    return true;
+  }
+
+  /// Tira os jogos e os pontos que vieram do Xbox.
+  Future<void> desligarXbox() async {
+    await _repositorio.desligarXbox();
+    await atualizar();
   }
 
   /// O que a pessoa fez no app, do jeito que está agora.
@@ -318,9 +331,9 @@ class EstadoDoApp extends ChangeNotifier {
     final i = _jogos.indexWhere((j) => j.id == id);
     if (i < 0) return;
     _detalhados.add(id);
-    if (detalhes == null) return;
+    if (detalhes.isEmpty) return;
     _detalhes[id] = detalhes;
-    _jogos[i] = _jogos[i].comDetalhes(detalhes);
+    _jogos[i] = detalhes.fold(_jogos[i], (jogo, d) => jogo.comDetalhes(d));
     notifyListeners();
   }
 

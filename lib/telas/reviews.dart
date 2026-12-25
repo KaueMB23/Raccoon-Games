@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../componentes/blocos.dart';
 import '../componentes/cartao_da_review.dart';
 import '../componentes/icone.dart';
-import '../componentes/ligar_steam.dart';
+import '../componentes/conectar.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../rotas.dart';

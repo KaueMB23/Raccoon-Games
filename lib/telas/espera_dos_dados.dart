@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
-import '../componentes/ligar_steam.dart';
+import '../componentes/conectar.dart';
 import '../componentes/mascote.dart';
 import '../dados/estado.dart';
 import '../dados/repositorio.dart';
@@ -53,7 +53,7 @@ class TelaEsperaDosDados extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 switch (erro) {
-                  null => 'Lendo jogos e conquistas da sua conta Steam.',
+                  null => 'Lendo seus jogos e conquistas.',
                   ErroDeDados(motivo: MotivoDoErro.perfilPrivado) =>
                     'Na página da Steam, deixe "Meu perfil" e "Detalhes dos '
                         'jogos" como Público. Depois volte aqui e tente de '
@@ -70,7 +70,10 @@ class TelaEsperaDosDados extends StatelessWidget {
                 )
               else ...[
                 if (erro.motivo == MotivoDoErro.semLogin)
-                  const BotaoDaSteam(texto: 'Entrar com a Steam', largo: true)
+                  const BotaoDeConectar(
+                    texto: 'Entrar com a Steam',
+                    largo: true,
+                  )
                 else ...[
                   if (erro.motivo == MotivoDoErro.perfilPrivado) ...[
                     Pilula.larga(
