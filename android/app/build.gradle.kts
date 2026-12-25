@@ -25,8 +25,8 @@ android {
 
     buildTypes {
         release {
-            // Chave de teste. Antes de publicar, trocar pela chave definitiva do app,
-            // que nunca entra no repositório.
+            // Só para rodar no próprio celular. Quem assina com a chave definitiva,
+            // que nunca entra no repositório, é ferramentas/publicar_apk.sh.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
