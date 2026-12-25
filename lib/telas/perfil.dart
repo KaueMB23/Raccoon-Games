@@ -5,7 +5,7 @@ import '../componentes/amizade.dart';
 import '../componentes/blocos.dart';
 import '../componentes/carimbo.dart';
 import '../componentes/icone.dart';
-import '../componentes/ligar_steam.dart';
+import '../componentes/conectar.dart';
 import '../componentes/topo_do_perfil.dart';
 import '../dados/amizades.dart';
 import '../dados/atualizacao.dart';
@@ -63,7 +63,11 @@ class TelaPerfil extends StatelessWidget {
               ],
               Text('Contas ligadas', style: Textos.secao),
               for (final plataforma in Plataforma.comLigacao) ...[
-                _LinhaDaConta(plataforma, estado.conta(plataforma)),
+                _LinhaDaConta(
+                  plataforma,
+                  estado.conta(plataforma),
+                  podeLigar: plataforma == Plataforma.steam || estado.temConta,
+                ),
                 const Divisoria(),
               ],
               const SizedBox(height: 24),
@@ -158,7 +162,7 @@ class _Avisos extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'O app confere sua Steam quando você o abre e, com ele fechado, a '
+          'O app confere suas contas quando você o abre e, com ele fechado, a '
           'cada 3 horas mais ou menos.',
           style: Textos.pequeno,
         ),
@@ -182,8 +186,8 @@ class _ApagarConta extends StatelessWidget {
           titulo: 'Apagar sua conta?',
           texto:
               'Seu perfil, seus amigos, suas reviews e os jogos adicionados à '
-              'mão somem do Raccoon Games para sempre. Sua conta da Steam não '
-              'muda.',
+              'mão somem do Raccoon Games para sempre. Suas contas da Steam e '
+              'do Xbox não mudam.',
           sim: 'Apagar',
         );
         if (confirmou && context.mounted) await tentar(context, apagar);
@@ -309,12 +313,15 @@ class _CasosEncerrados extends StatelessWidget {
 }
 
 class _LinhaDaConta extends StatelessWidget {
-  const _LinhaDaConta(this.plataforma, this.conta);
+  const _LinhaDaConta(this.plataforma, this.conta, {required this.podeLigar});
 
   final Plataforma plataforma;
 
   /// Nula se a pessoa ainda não ligou a conta.
   final ContaLigada? conta;
+
+  /// A conta no app é a da Steam, então o Xbox só entra depois dela.
+  final bool podeLigar;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -330,16 +337,21 @@ class _LinhaDaConta extends StatelessWidget {
               Text(plataforma.nome, style: Textos.nomeDoJogo),
               Text(
                 conta?.situacao ??
-                    (plataforma.disponivel ? 'Ainda não ligada' : 'Em breve'),
+                    (podeLigar ? 'Ainda não ligada' : 'Conecte a Steam antes'),
                 style: Textos.pequeno,
               ),
             ],
           ),
         ),
         if (conta == null || conta!.vencida) ...[
-          if (plataforma.disponivel)
-            BotaoDaSteam(texto: conta == null ? 'Conectar' : 'Reconectar'),
-        ] else
+          if (podeLigar)
+            BotaoDeConectar(
+              plataforma: plataforma,
+              texto: conta == null ? 'Conectar' : 'Reconectar',
+            ),
+        ] else if (plataforma == Plataforma.xbox)
+          const _DesligarXbox()
+        else
           Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
@@ -355,6 +367,31 @@ class _LinhaDaConta extends StatelessWidget {
             ],
           ),
       ],
+    ),
+  );
+}
+
+class _DesligarXbox extends StatelessWidget {
+  const _DesligarXbox();
+
+  @override
+  Widget build(BuildContext context) => UmDeCadaVez(
+    construir: (fazer) => BotaoDeTexto(
+      'Desligar',
+      aoTocar: () => fazer(() async {
+        final estado = EstadoDoApp.ler(context);
+        final confirmou = await confirmar(
+          context,
+          titulo: 'Desligar o Xbox?',
+          texto:
+              'Os jogos e os pontos que vieram dele saem do seu nível. Se ligar '
+              'de novo, eles voltam.',
+          sim: 'Desligar',
+        );
+        if (confirmou && context.mounted) {
+          await tentar(context, estado.desligarXbox);
+        }
+      }),
     ),
   );
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -17,7 +18,8 @@ import 'repositorio.dart';
 /// Abre uma página fora do app e devolve o endereço que o trouxe de volta.
 typedef AbrirPagina = Future<String> Function(Uri pagina);
 
-/// Lê a conta Steam da pessoa pelo servidor do app (pasta servidor/).
+/// Lê a conta Steam da pessoa pelo servidor do app (pasta servidor/), junto com a
+/// do Xbox, se ela ligou uma.
 class RepositorioSteam implements Repositorio {
   RepositorioSteam(
     this._servidor, {
@@ -49,6 +51,36 @@ class RepositorioSteam implements Repositorio {
 
   @override
   Future<bool> entrarNaSteam() async {
+    final login = await _abrirLogin(Plataforma.steam, 'Steam');
+    if (login == null) return false;
+    final resposta = await _pedir(
+      http.Request('POST', _servidor.replace(path: '/steam/sessao'))
+        ..body = jsonEncode(login),
+    );
+    await _cofre.write(
+      key: _chaveDaSessao,
+      value: (resposta as Map)['sessao'] as String,
+    );
+    return true;
+  }
+
+  @override
+  Future<bool> ligarXbox() async {
+    final login = await _abrirLogin(Plataforma.xbox, 'Microsoft');
+    if (login == null) return false;
+    await _pedirDaConta('PUT', '/xbox', corpo: login);
+    return true;
+  }
+
+  @override
+  Future<void> desligarXbox() => _pedirDaConta('DELETE', '/xbox');
+
+  /// Abre a página de login de [dona] e devolve o que o servidor precisa para
+  /// confirmar. Nulo se a pessoa desistiu.
+  Future<Map<String, String>?> _abrirLogin(
+    Plataforma plataforma,
+    String dona,
+  ) async {
     // Só quem tem o segredo consegue usar o código que volta pelo endereço.
     final sorteio = Random.secure();
     final segredo = _emTexto(List.generate(32, (_) => sorteio.nextInt(256)));
@@ -57,27 +89,23 @@ class RepositorioSteam implements Repositorio {
     try {
       volta = await _abrirPagina(
         _servidor.replace(
-          path: '/steam/entrar',
+          path: '/${plataforma.name}/entrar',
           queryParameters: {'desafio': desafio},
         ),
       );
     } on PlatformException catch (erro) {
-      if (erro.code == 'CANCELED') return false;
-      throw const ErroDeDados('Não deu para abrir a página da Steam.');
+      if (erro.code == 'CANCELED') return null;
+      throw ErroDeDados('Não deu para abrir a página da $dona.');
     }
-    final codigo = Uri.parse(volta).queryParameters['codigo'];
-    if (codigo == null) {
-      throw const ErroDeDados('A Steam não confirmou o login. Tente de novo.');
+    final resposta = Uri.parse(volta).queryParameters;
+    if (resposta['codigo'] case final codigo?) {
+      return {'codigo': codigo, 'segredo': segredo};
     }
-    final resposta = await _pedir(
-      http.Request('POST', _servidor.replace(path: '/steam/sessao'))
-        ..body = jsonEncode({'codigo': codigo, 'segredo': segredo}),
+    throw ErroDeDados(
+      resposta['erro'] == 'xbox_desligado'
+          ? 'A ligação com o Xbox ainda não está pronta. Tente outro dia.'
+          : 'A $dona não confirmou o login. Tente de novo.',
     );
-    await _cofre.write(
-      key: _chaveDaSessao,
-      value: (resposta as Map)['sessao'] as String,
-    );
-    return true;
   }
 
   static String _emTexto(List<int> bytes) =>
@@ -108,13 +136,29 @@ class RepositorioSteam implements Repositorio {
       _pedirDaConta('GET', '/biblioteca', busca: {'perfil': '1'}),
       _pedirDaConta('GET', '/desejos'),
     ]);
-    return bibliotecaDaSteam(conta as Map, desejos as List, DateTime.now());
+    return bibliotecaDasContas(conta as Map, desejos as List, DateTime.now());
   }
 
   @override
-  Future<Detalhes?> detalhar(Jogo jogo) async => jogo.estaEm(Plataforma.steam)
-      ? detalhesDaSteam(await _pedirDaConta('GET', '/jogos/${jogo.id}') as Map)
-      : null;
+  Future<List<Detalhes>> detalhar(Jogo jogo) async {
+    final lidos = <Detalhes>[];
+    ErroDeDados? falha;
+    for (final edicao in jogo.minhasEdicoes.toList().reversed) {
+      if (edicao.progresso == null) continue;
+      final caminho = edicao.plataforma == Plataforma.xbox
+          ? '/xbox/${edicao.id}'
+          : '/jogos/${jogo.id}';
+      try {
+        final detalhes = await _pedirDaConta('GET', caminho) as Map;
+        lidos.add(detalhesDoJogo(edicao.plataforma, detalhes));
+      } on ErroDeDados catch (erro) {
+        // Uma loja fora do ar não esconde o que a outra sabe.
+        falha = erro;
+      }
+    }
+    if (lidos.isEmpty && falha != null) throw falha;
+    return lidos;
+  }
 
   @override
   Future<({Feitos? feitos, Situacao situacao})> lerFeitos() async {
@@ -307,51 +351,101 @@ class RepositorioSteam implements Repositorio {
 }
 
 /// Junta as respostas de /biblioteca e /desejos do servidor.
-Biblioteca bibliotecaDaSteam(Map conta, List desejos, DateTime agora) =>
-    Biblioteca(
-      perfil: Perfil(
-        nome: conta['perfil']['nome'] as String,
-        foto: conta['perfil']['foto'] as String?,
-        criador: conta['perfil']['criador'] == true,
-        pontosPorPlataforma: {Plataforma.steam: conta['pontos'] as int},
-        pontosAcimaDoLimite: conta['pontosAcimaDoLimite'] as int,
-        conquistasPorRaridade: {
-          for (final raridade in Raridade.values)
-            raridade: conta['conquistasPorRaridade'][raridade.name] as int,
-        },
+Biblioteca bibliotecaDasContas(Map conta, List desejos, DateTime agora) {
+  // O servidor pode demorar uns minutos a mais que o app para atualizar.
+  final xbox = conta['xbox'] as Map?;
+  final contas = {Plataforma.steam: conta, Plataforma.xbox: ?xbox};
+  final jogos = _jogosDasContas(
+    conta['jogos'] as List,
+    xbox?['jogos'] as List? ?? const [],
+  );
+  return Biblioteca(
+    perfil: Perfil(
+      nome: conta['perfil']['nome'] as String,
+      foto: conta['perfil']['foto'] as String?,
+      criador: conta['perfil']['criador'] == true,
+      pontosPorPlataforma: {
+        for (final MapEntry(key: plataforma, value: conta) in contas.entries)
+          plataforma: conta['pontos'] as int,
+      },
+      pontosAcimaDoLimite: contas.values.fold(
+        0,
+        (soma, conta) => soma + (conta['pontosAcimaDoLimite'] as int),
       ),
-      jogos: [for (final jogo in conta['jogos'] as List) _jogo(jogo as Map)],
-      recentes: [
-        for (final recente in conta['recentes'] as List)
-          ConquistaRecente(
-            _conquista(recente),
-            recente['jogo'] as String,
-            Plataforma.steam,
-            ganhaEm: DateTime.fromMillisecondsSinceEpoch(
-              (recente['ganhaEm'] as int) * 1000,
-            ),
+      conquistasPorRaridade: {
+        for (final raridade in Raridade.values)
+          raridade: contas.values.fold(
+            0,
+            (soma, conta) =>
+                soma + (conta['conquistasPorRaridade'][raridade.name] as int),
           ),
-      ],
-      cacadas: [
-        for (final cacada in conta['cacadas'] as List)
-          Cacada(
-            jogo: '${cacada['id']}',
-            pontos: cacada['pontos'] as int,
-            conquistas: [
-              for (final conquista in cacada['conquistas'] as List)
-                _conquista(conquista as Map),
-            ],
-          ),
-      ],
-      desejos: [for (final desejo in desejos) _desejo(desejo as Map)],
-      contas: [
-        ContaLigada(Plataforma.steam, 'Atualizada às ${horario(agora)}'),
-      ],
-    );
+      },
+    ),
+    jogos: jogos,
+    recentes: _recentes(contas),
+    cacadas: _cacadas(contas, jogos),
+    desejos: [for (final desejo in desejos) _desejo(desejo as Map)],
+    contas: [
+      ContaLigada(Plataforma.steam, 'Atualizada às ${horario(agora)}'),
+      if (xbox != null) _contaDoXbox(xbox),
+    ],
+  );
+}
 
-/// Lê a resposta de /jogos/{id} do servidor.
-Detalhes detalhesDaSteam(Map jogo) => Detalhes(
-  plataforma: Plataforma.steam,
+ContaLigada _contaDoXbox(Map xbox) {
+  final vencida = xbox['vencida'] as bool;
+  final faltaLer = xbox['faltaLer'] as int;
+  return ContaLigada(Plataforma.xbox, switch (faltaLer) {
+    _ when vencida => 'O acesso venceu',
+    0 => xbox['gamertag'] as String,
+    1 => 'Falta ler 1 jogo. Puxe a tela para baixo',
+    _ => 'Faltam ler $faltaLer jogos. Puxe a tela para baixo',
+  }, vencida: vencida);
+}
+
+/// Quantas conquistas recentes mostrar somando todas as contas.
+const _quantasRecentes = 10;
+
+/// Da mais nova para a mais antiga.
+List<ConquistaRecente> _recentes(Map<Plataforma, Map> contas) {
+  final recentes = [
+    for (final MapEntry(key: plataforma, value: conta) in contas.entries)
+      for (final recente in conta['recentes'] as List)
+        ConquistaRecente(
+          _conquista(recente as Map),
+          recente['jogo'] as String,
+          plataforma,
+          ganhaEm: DateTime.fromMillisecondsSinceEpoch(
+            (recente['ganhaEm'] as int) * 1000,
+          ),
+        ),
+  ];
+  mergeSort(recentes, compare: (a, b) => b.ganhaEm!.compareTo(a.ganhaEm!));
+  return recentes.take(_quantasRecentes).toList();
+}
+
+/// Uma por jogo, na ordem de [jogos].
+List<Cacada> _cacadas(Map<Plataforma, Map> contas, List<Jogo> jogos) => [
+  for (final jogo in jogos)
+    ?[
+      for (final edicao in jogo.minhasEdicoes)
+        for (final cacada
+            in contas[edicao.plataforma]?['cacadas'] as List? ?? const [])
+          if ('${cacada['id']}' == (edicao.id ?? jogo.id))
+            Cacada(
+              jogo: jogo.id,
+              pontos: cacada['pontos'] as int,
+              conquistas: [
+                for (final conquista in cacada['conquistas'] as List)
+                  _conquista(conquista as Map),
+              ],
+            ),
+    ].firstOrNull,
+];
+
+/// Lê a resposta de /jogos/{id} ou de /xbox/{id} do servidor.
+Detalhes detalhesDoJogo(Plataforma plataforma, Map jogo) => Detalhes(
+  plataforma: plataforma,
   ficha: Ficha(
     genero: jogo['genero'] as String?,
     ano: jogo['ano'] as int?,
@@ -413,12 +507,12 @@ Review _review(Map review) {
 int? _horas(int? minutos) =>
     minutos == null || minutos == 0 ? null : minutos ~/ 60;
 
-/// Lê a resposta de /pessoas/{id}/jogos: os da Steam e os adicionados à mão.
+/// Lê a resposta de /pessoas/{id}/jogos: os das contas e os adicionados à mão.
 List<Jogo> _jogosDeOutra(Map resposta) {
-  final jogos = [
-    for (final jogo in resposta['jogos'] as List)
-      _jogo(jogo as Map, ganhas: jogo['ganhas'] as int),
-  ];
+  final jogos = _jogosDasContas(
+    resposta['jogos'] as List,
+    resposta['xbox'] as List? ?? const [],
+  );
   for (final aMao in resposta['aMao'] as List) {
     final nome = aMao['nome'] as String;
     for (final plataforma in aMao['plataformas'] as List) {
@@ -433,24 +527,61 @@ List<Jogo> _jogosDeOutra(Map resposta) {
   return jogos;
 }
 
-/// Os jogos de outra pessoa vêm só com o número de conquistas, em [ganhas].
-Jogo _jogo(Map jogo, {int? ganhas}) {
+/// Junta em um só o jogo que está nas duas contas. Quem diz que é o mesmo é o
+/// servidor, em "steam". Do último jogo aberto ao mais antigo.
+List<Jogo> _jogosDasContas(List daSteam, List doXbox) {
+  final nasDuas = {
+    for (final jogo in doXbox.cast<Map>())
+      if (jogo['steam'] case final int steam) steam: jogo,
+  };
+  final jogos = [
+    for (final jogo in daSteam.cast<Map>())
+      _jogo('${jogo['id']}', {
+        Plataforma.steam: jogo,
+        Plataforma.xbox: ?nasDuas[jogo['id']],
+      }),
+    for (final jogo in doXbox.cast<Map>())
+      if (jogo['steam'] == null)
+        _jogo('xbox-${jogo['id']}', {Plataforma.xbox: jogo}),
+  ];
+  // Mantém a ordem da conta entre os jogos que nunca foram abertos.
+  mergeSort(jogos, compare: (a, b) => b.$1 - a.$1);
+  return [for (final (_, jogo) in jogos) jogo];
+}
+
+/// O jogo e quando a pessoa o abriu pela última vez em alguma conta, em segundos.
+/// Nos jogos de outra pessoa, o servidor não diz quando nem quais conquistas ela
+/// ganhou, só quantas.
+(int, Jogo) _jogo(String id, Map<Plataforma, Map> contas) {
+  final minutos = [for (final jogo in contas.values) ?jogo['minutos'] as int?];
+  return (
+    contas.values.map((jogo) => jogo['aberto'] as int? ?? 0).reduce(max),
+    Jogo(
+      id: id,
+      nome: contas.values.first['nome'] as String,
+      horas: _horas(minutos.isEmpty ? null : minutos.reduce((a, b) => a + b)),
+      capa: contas.values
+          .map((jogo) => jogo['capa'] as String?)
+          .nonNulls
+          .firstOrNull,
+      edicoes: [
+        for (final MapEntry(key: plataforma, value: jogo) in contas.entries)
+          Edicao.daConta(
+            plataforma,
+            _progresso(jogo),
+            id: plataforma == Plataforma.xbox ? '${jogo['id']}' : null,
+          ),
+      ],
+    ),
+  );
+}
+
+Progresso _progresso(Map jogo) {
   final conquistas = _conquistas(jogo['conquistas'] ?? const []);
-  return Jogo(
-    id: '${jogo['id']}',
-    nome: jogo['nome'] as String,
-    horas: _horas(jogo['minutos'] as int),
-    capa: jogo['capa'] as String?,
-    edicoes: [
-      Edicao(
-        Plataforma.steam,
-        Progresso(
-          ganhas: ganhas ?? conquistas.length,
-          total: jogo['total'] as int,
-          conquistas: conquistas,
-        ),
-      ),
-    ],
+  return Progresso(
+    ganhas: jogo['ganhas'] as int? ?? conquistas.length,
+    total: jogo['total'] as int,
+    conquistas: conquistas,
   );
 }
 

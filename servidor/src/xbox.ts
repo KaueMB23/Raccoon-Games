@@ -124,13 +124,13 @@ export class Xbox {
   }
 
   /**
-   * Todas as conquistas de cada jogo, as ganhas e as que faltam. Só vêm os jogos
-   * que deu para ler inteiros sem passar do limite de pedidos.
+   * Todas as conquistas de cada jogo, as ganhas e as que faltam. Não vêm os jogos
+   * que não deu para ler inteiros, por falha ou pelo limite de pedidos.
    */
   async conquistas(ids: string[]): Promise<Conquistas> {
     const lotes = [];
     for (let i = 0; i < ids.length; i += JOGOS_POR_PEDIDO) {
-      lotes.push(this.#lerLote(ids.slice(i, i + JOGOS_POR_PEDIDO)));
+      lotes.push(this.#lerLote(ids.slice(i, i + JOGOS_POR_PEDIDO)).catch((): Conquistas => new Map()));
     }
     return new Map((await Promise.all(lotes)).flatMap((lote) => [...lote]));
   }
@@ -138,8 +138,8 @@ export class Xbox {
   async #lerLote(ids: string[]): Promise<Conquistas> {
     const lidas = await this.#paginas<ConquistaNova>(`achievements?titleId=${ids.join(',')}`, 4);
     if (lidas === 'recusado') {
-      // Um jogo estranho no meio não pode esconder os outros.
-      if (ids.length === 1) return new Map();
+      // Um jogo estranho no meio não pode esconder os outros. Ele fica sem nenhuma.
+      if (ids.length === 1) return new Map([[ids[0]!, []]]);
       const meio = Math.ceil(ids.length / 2);
       const metades = await Promise.all([
         this.#lerLote(ids.slice(0, meio)),
@@ -157,9 +157,12 @@ export class Xbox {
     return porJogo;
   }
 
-  /** As que a pessoa ganhou em todos os jogos de Xbox 360. Nulo se não couber. */
+  /** As que a pessoa ganhou em todos os jogos de Xbox 360. Nulo se não deu para ler. */
   async ganhasNo360(): Promise<Conquistas | null> {
-    const lidas = await this.#paginas<ConquistaDo360>('achievements?unlockedOnly=true&orderBy=UnlockTime', 3);
+    const lidas = await this.#paginas<ConquistaDo360>(
+      'achievements?unlockedOnly=true&orderBy=UnlockTime',
+      3,
+    ).catch(() => 'falhou');
     if (typeof lidas === 'string') return null;
     return Map.groupBy(
       lidas.map((c) => ({ jogo: `${c.titleId}`, ...ler(c, segundos(c.timeUnlocked)) })),
@@ -224,7 +227,8 @@ export class Xbox {
       body: corpo ? JSON.stringify(corpo) : null,
       signal: this.#prazo,
     }).catch(() => null);
-    if (resposta?.ok) return resposta.json();
+    const dados = resposta?.ok ? await resposta.json<T>().catch(() => null) : null;
+    if (dados) return dados;
     // Sem o caminho, que leva o número da conta da pessoa.
     console.error('xbox', new URL(endereco).host, versao, resposta?.status ?? 'sem resposta');
     if (resposta && nuloEm.includes(resposta.status)) return null as T;

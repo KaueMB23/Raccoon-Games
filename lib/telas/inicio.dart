@@ -5,7 +5,7 @@ import '../componentes/blocos.dart';
 import '../componentes/emblema.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
-import '../componentes/ligar_steam.dart';
+import '../componentes/conectar.dart';
 import '../componentes/mascote.dart';
 import '../componentes/proxima_cacada.dart';
 import '../componentes/rank.dart';

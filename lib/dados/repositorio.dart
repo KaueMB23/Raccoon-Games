@@ -16,11 +16,19 @@ abstract interface class Repositorio {
 
   Future<Biblioteca> carregar();
 
-  /// O que a lista não traz sobre [jogo]. Nulo se nenhuma conta informa.
-  Future<Detalhes?> detalhar(Jogo jogo);
+  /// O que a lista não traz sobre [jogo], de cada conta em que ele está. A
+  /// descrição que vale é a da última.
+  Future<List<Detalhes>> detalhar(Jogo jogo);
 
   /// Abre o login da Steam. Falso se a pessoa desistiu no meio.
   Future<bool> entrarNaSteam();
+
+  /// Abre o login da Microsoft e liga o Xbox à conta que já entrou com a Steam.
+  /// Falso se a pessoa desistiu no meio.
+  Future<bool> ligarXbox();
+
+  /// Apaga do servidor os jogos e o acesso que vieram do Xbox.
+  Future<void> desligarXbox();
 
   /// Esquece a conta ligada e, se der, encerra a sessão dela no servidor.
   Future<void> sair();

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import 'formatos.dart';
@@ -38,6 +40,7 @@ class JaVisto {
     required this.ultimaConquista,
     required this.nivel,
     required this.promocoes,
+    this.contas = const {Plataforma.steam},
   });
 
   factory JaVisto.deJson(Map dados) => JaVisto(
@@ -46,6 +49,11 @@ class JaVisto {
     ),
     nivel: dados['nivel'] as int,
     promocoes: (dados['promocoes'] as Map).cast(),
+    contas: {
+      // Até a versão 0.5.1 só havia a Steam.
+      for (final nome in dados['contas'] as List? ?? const ['steam'])
+        Plataforma.values.byName(nome as String),
+    },
   );
 
   final DateTime ultimaConquista;
@@ -54,29 +62,47 @@ class JaVisto {
   /// O preço de cada promoção em andamento, em centavos, pelo link da loja.
   final Map<String, int> promocoes;
 
+  /// As contas que já tinham sido lidas.
+  final Set<Plataforma> contas;
+
   Map<String, Object> paraJson() => {
     'ultimaConquista': ultimaConquista.millisecondsSinceEpoch,
     'nivel': nivel,
     'promocoes': promocoes,
+    'contas': [for (final conta in contas) conta.name],
   };
 }
 
 /// O que mudou em [biblioteca] desde [antes], e o que guardar para a próxima vez.
 ///
 /// Sem [antes], é a primeira leitura da conta: as conquistas e o nível que a
-/// pessoa já tinha não são novidade, mas as promoções de agora são.
+/// pessoa já tinha não são novidade, mas as promoções de agora são. Vale o mesmo
+/// para uma conta que acabou de ser ligada.
 (List<Aviso>, JaVisto) procurarNovidades(
   Biblioteca biblioteca,
   JaVisto? antes, {
   required DateTime agora,
 }) {
   final nivel = Nivel.dosPontos(biblioteca.perfil.pontos);
-  final nivelAntes = antes?.nivel ?? nivel.numero;
+  final contas = {
+    ...?antes?.contas,
+    Plataforma.steam,
+    // Uma conta sem pontos pode estar só esperando a primeira leitura.
+    for (final MapEntry(key: plataforma, value: pontos)
+        in biblioteca.perfil.pontosPorPlataforma.entries)
+      if (pontos > 0) plataforma,
+  };
+  final contasAntes = antes?.contas ?? const <Plataforma>{};
+  final nivelAntes = contas.length > contasAntes.length
+      ? max(antes?.nivel ?? 0, nivel.numero)
+      : antes!.nivel;
 
   final conquistas = [
     for (final recente in biblioteca.recentes)
       if (recente.ganhaEm case final ganhaEm?
-          when antes != null && ganhaEm.isAfter(antes.ultimaConquista))
+          when antes != null &&
+              contasAntes.contains(recente.plataforma) &&
+              ganhaEm.isAfter(antes.ultimaConquista))
         recente,
   ];
   final ultimaConquista = [
@@ -114,6 +140,7 @@ class JaVisto {
       // nível não é novidade.
       nivel: nivel.numero > nivelAntes ? nivel.numero : nivelAntes,
       promocoes: promocoes,
+      contas: contas,
     ),
   );
 }

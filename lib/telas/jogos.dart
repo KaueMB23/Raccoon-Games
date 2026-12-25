@@ -6,7 +6,7 @@ import '../componentes/campo.dart';
 import '../componentes/com_detalhes.dart';
 import '../componentes/escolha.dart';
 import '../componentes/icone.dart';
-import '../componentes/ligar_steam.dart';
+import '../componentes/conectar.dart';
 import '../componentes/linha_do_jogo.dart';
 import '../componentes/painel_de_plataformas.dart';
 import '../dados/estado.dart';

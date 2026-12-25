@@ -51,8 +51,11 @@ export function voltarDoXbox(volta: URL): string {
   const codigo = volta.searchParams.get('code');
   if (codigo) return `${APP}?codigo=${encodeURIComponent(codigo)}`;
   // A pessoa desistiu, ou o cadastro do app está errado.
-  const motivo = volta.searchParams.get('error') ?? 'sem código';
-  if (motivo !== 'access_denied') console.error('login do xbox', motivo);
+  const motivo = volta.searchParams.get('error') ?? 'sem_codigo';
+  // Qualquer um pode abrir este endereço, então nem todo texto vai para os registros.
+  if (motivo !== 'access_denied') {
+    console.error('login do xbox', /^[a-z_]{1,40}$/.test(motivo) ? motivo : 'motivo estranho');
+  }
   return `${APP}?erro=login_recusado`;
 }
 
@@ -166,8 +169,9 @@ async function pedirFicha(endereco: string, prazo: AbortSignal, corpo: object): 
     body: JSON.stringify(corpo),
     signal: prazo,
   }).catch(() => null);
-  if (resposta?.ok) return resposta.json();
-  const { XErr } = (await resposta?.json<{ XErr?: number }>().catch(() => null)) ?? {};
+  const dados = await resposta?.json<Ficha & { XErr?: number }>().catch(() => null);
+  if (resposta?.ok && dados) return dados;
+  const XErr = dados?.XErr;
   console.error('entrada no xbox', new URL(endereco).host, resposta?.status ?? 'sem resposta', XErr ?? '');
   throw RECUSAS[XErr ?? 0]?.() ?? xboxForaDoAr();
 }

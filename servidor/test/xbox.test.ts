@@ -224,17 +224,25 @@ test('só relê os jogos que mudaram', async () => {
   assert.equal(lidas!.url.searchParams.get('titleId'), '300');
 });
 
-test('um jogo que o Xbox recusa não esconde os outros', async (t) => {
+test('um jogo que o Xbox recusa ou não consegue ler não esconde os outros', async (t) => {
   t.mock.method(console, 'error', () => {});
   const conta = xbox();
   const responder = conta['xuid(2533)/achievements'];
+  let status = 400;
   conta['xuid(2533)/achievements'] = (url: URL) =>
-    url.searchParams.get('titleId')?.includes('300') ? 400 : responder(url);
+    url.searchParams.get('titleId')?.includes('300') ? status : responder(url);
   fingirSteam({ ...conta, ...steam() });
   await ligar();
-  const { xbox: lida } = (await ler('/biblioteca')).dados;
-  assert.deepEqual(lida.jogos.map((j: Dados) => j.id), ['100', '200']);
-  assert.equal(lida.faltaLer, 1);
+  const recusado = (await ler('/biblioteca')).dados.xbox;
+  assert.deepEqual(recusado.jogos.map((j: Dados) => [j.id, j.total]), [['300', 0], ['100', 3], ['200', 2]]);
+  assert.equal(recusado.faltaLer, 0);
+
+  status = 429;
+  await ler('/xbox', { method: 'DELETE' });
+  await ligar();
+  const lida = (await ler('/biblioteca')).dados.xbox;
+  assert.deepEqual(lida.jogos.map((j: Dados) => j.id), ['200']);
+  assert.equal(lida.faltaLer, 2);
 });
 
 test('com o Xbox fora do ar, os jogos e os pontos continuam', async (t) => {

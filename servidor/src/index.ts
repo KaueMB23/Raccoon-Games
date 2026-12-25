@@ -163,12 +163,18 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     return lerJogo(steam, conta, Number(id));
   },
 
-  'PUT /xbox': async ({ conta, origem, corpo, xboxDe }) => {
+  'PUT /xbox': async ({ sessao, conta, origem, corpo, pessoas, xboxDe }) => {
     const { codigo, segredo } = (await corpo()) ?? {};
     if (typeof codigo !== 'string' || typeof segredo !== 'string') {
       throw pedidoInvalido('Falta o código do login do Xbox.');
     }
-    return abrir(await xboxDe(conta).ligar({ codigo, segredo, origem }));
+    const ligada = abrir(await xboxDe(conta).ligar({ codigo, segredo, origem }));
+    // O login demora, e a pessoa pode ter apagado a conta nesse meio-tempo.
+    if (await pessoas.encerrada(sessao)) {
+      await xboxDe(conta).desligar();
+      throw semLogin();
+    }
+    return ligada;
   },
   'DELETE /xbox': async ({ conta, xboxDe }) => {
     await xboxDe(conta).desligar();

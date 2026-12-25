@@ -4,11 +4,12 @@ App Android que junta seus jogos de Steam, Xbox, PlayStation e Epic em um lugar
 só: lista de jogos, lista de desejos com link para a loja, reviews e um nível
 único somando as conquistas.
 
-A conta Steam é ligada de verdade: jogos, conquistas, lista de desejos e nível
-vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adicionados
-à mão e não dão pontos de nível.
+As contas da Steam e do Xbox são ligadas de verdade: jogos, conquistas e nível vêm
+delas, e a lista de desejos vem da Steam. Do Xbox só aparecem os jogos que a pessoa
+já abriu. Jogos de PlayStation e Epic são adicionados à mão e não dão pontos de
+nível.
 
-A conta no app é a da Steam. Nela ficam guardados os amigos, as reviews e os jogos
+A conta no app é a da Steam, e o Xbox é ligado a ela no Perfil. Nela ficam guardados os amigos, as reviews e os jogos
 adicionados à mão, para nada se perder ao trocar de celular. Todo mundo vê nome,
 foto, nível, conquistas, casos encerrados e reviews dos outros. A lista de jogos só
 aparece para amigos ou se a pessoa deixar o perfil público.
@@ -85,7 +86,7 @@ permissões `REQUEST_INSTALL_PACKAGES` e `UPDATE_PACKAGES_WITHOUT_USER_ACTION` d
 | --- | --- |
 | `lib/telas/` | Uma tela por arquivo. `moldura_das_abas.dart` é a barra com as cinco abas |
 | `lib/componentes/` | Peças repetidas: cartões, botões, mascote, xadrez, painel de plataformas |
-| `lib/dados/` | Modelos, regra do nível, estado do app, leitura da Steam e os dados de exemplo |
+| `lib/dados/` | Modelos, regra do nível, estado do app, leitura das contas e os dados de exemplo |
 | `lib/tema/` | Cores, letras e medidas do design |
 | `lib/rotas.dart` | Endereço de cada tela |
 | `assets/` | Capas, ícones, logos, mascote e a fonte |
@@ -105,7 +106,7 @@ pode atrasar para poupar bateria. Alguns celulares param essas rondas se a econo
 de bateria estiver ligada para o app.
 
 - **Conquista:** as que chegaram depois da última já vista, nos últimos cinco jogos
-  abertos.
+  abertos de cada conta. As que a pessoa já tinha ao ligar uma conta não contam.
 - **Nível:** só quando passa do maior nível já avisado.
 - **Promoção:** quando o jogo entra em promoção ou fica ainda mais barato. Na primeira
   leitura da conta, as que já estão valendo vêm juntas em um aviso só.

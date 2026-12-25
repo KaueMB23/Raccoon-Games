@@ -180,6 +180,8 @@ export class ContaXbox extends DurableObject<Ambiente> {
       const xbox = await this.#entrar(AbortSignal.timeout(ESPERA));
       if (xbox) await this.#lerJogos(xbox);
     } catch (erro) {
+      // O acesso pode ter parado de valer antes da hora: o próximo pedido pega outro.
+      this.#acesso = null;
       // O motivo já está nos registros, de onde a falha aconteceu.
       if (!(erro instanceof ErroDoApp)) console.error('ler o xbox', erro);
     }
@@ -247,17 +249,17 @@ export class ContaXbox extends DurableObject<Ambiente> {
     const { SEGREDO_DA_SESSAO } = this.env;
     const renovacao = await destrancar(SEGREDO_DA_SESSAO, antes.renovacao);
     const nova = renovacao && (await renovar(this.#cadastro(), renovacao, prazo));
-    const acesso = nova && (await entrarNoXbox(nova.entrada, prazo));
     const trancada = nova && (await trancar(SEGREDO_DA_SESSAO, nova.renovacao));
     // A pessoa pode ter desligado a conta ou entrado de novo no meio disso.
     const conta = this.#conta();
     if (conta?.renovacao !== antes.renovacao) return;
-    if (!acesso || !trancada) {
+    if (!nova || !trancada) {
       this.#guardar({ ...conta, vencida: true });
-    } else {
-      this.#guardar({ ...conta, renovacao: trancada });
-      this.#acesso = acesso;
+      return;
     }
+    this.#guardar({ ...conta, renovacao: trancada });
+    const acesso = await entrarNoXbox(nova.entrada, prazo);
+    if (this.#conta()?.renovacao === trancada) this.#acesso = acesso;
   }
 
   #cadastro(): Cadastro {

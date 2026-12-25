@@ -13,7 +13,7 @@ void main() {
     await abrirApp(tester, jaEntrou: false, aoEntrarOuSair: (v) => entrou = v);
     expect(find.text('Todas as suas contas, um nível só'), findsOneWidget);
     // Por enquanto só a Steam tem ligação.
-    expect(find.text('Em breve'), findsOneWidget);
+    expect(find.text('Depois, no Perfil'), findsOneWidget);
     await tester.tap(find.text('Conectar'));
     await tester.pumpAndSettle();
     expect(entrou, isTrue);
