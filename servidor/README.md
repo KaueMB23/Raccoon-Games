@@ -29,11 +29,14 @@ fica desligado em `wrangler.jsonc`; só os erros são registrados.
 | `GET /reviews?jogo=&pular=` | 30 reviews dos outros por vez: a do criador do app primeiro e depois as mais novas. Com `jogo`, só as dele, com a média e quantas são |
 | `PUT /reviews/{id}/util` | Marca a review de outra pessoa como útil |
 | `DELETE /reviews/{id}/util` | Desmarca |
+| `PUT /reviews/{id}/denuncia` | Denuncia a review de outra pessoa, com `{ "motivo": "ofensa" }`, `propaganda`, `spoiler` ou `outro`, e a esconde de quem denunciou |
+| `GET /denuncias` | Só para quem criou o app: as reviews denunciadas que falta olhar e depois as que já saíram do ar, 50 no máximo |
+| `PUT /denuncias/{id}` | Só para quem criou o app: tira a review do ar com `{ "tirar": true }`, ou a deixa ou põe de volta com `false` |
 | `PUT /perfil` | Recebe `{ publico }` |
 | `DELETE /perfil` | Apaga tudo o que é da pessoa e desconecta todos os celulares dela |
 | `DELETE /sessao` | Encerra só a sessão que fez o pedido |
-| `GET /guardado` | Devolve em `{ dados, publicado }` a cópia do que a pessoa fez no app e se as reviews de lá já estão iguais para todo mundo |
-| `PUT /guardado?reviews=1` | Troca essa cópia inteira pelo que vier no corpo e publica as reviews. Sem `reviews`, só guarda |
+| `GET /guardado` | Devolve em `{ dados, publicado, foraDoAr }` a cópia do que a pessoa fez no app, se as reviews de lá já estão iguais para todo mundo e os jogos das que foram tiradas do ar |
+| `PUT /guardado?reviews=1` | Troca essa cópia inteira pelo que vier no corpo e publica as reviews, devolvendo `{ publicado, foraDoAr }`. Sem `reviews`, só guarda |
 
 Cada jogo soma no máximo 3.000 pontos. O que passar disso fica fora de `pontos` e
 vem em `pontosAcimaDoLimite`. Em `cacadas`, para os últimos jogos abertos, vêm até
@@ -61,6 +64,11 @@ Ficam de fora as reviews sem `escrita`, a data que o app põe a partir da versã
 0.5.0. Antes disso o app dizia que ninguém mais as via, então é a pessoa quem
 decide se as publica.
 
+Denunciar não tira nada do ar sozinho, senão um grupo de amigos calaria qualquer
+um: a review some para quem denunciou e entra na lista de quem criou o app, sem
+dizer quem foi. A que ele tira do ar continua marcada mesmo se o autor a editar ou
+apagar, senão bastaria escrever de novo sobre o mesmo jogo.
+
 ## O que fica guardado
 
 O banco é um [Durable Object](https://developers.cloudflare.com/durable-objects/)
@@ -71,7 +79,7 @@ nada no painel.
   quantos jogos completos. São salvos quando o app pede `/biblioteca?perfil=1`.
 - **Amizades** e pedidos.
 - **Guardados**: os jogos adicionados à mão e as reviews, como o app mandou.
-- **Reviews** que todo mundo vê, e quem achou cada uma útil.
+- **Reviews** que todo mundo vê, quem achou cada uma útil e quem a denunciou.
 - **Bloqueios**: quem bloqueou quem.
 - **Sessões encerradas**, até o dia em que venceriam sozinhas.
 
@@ -81,8 +89,8 @@ recusar as sessões antigas e, se alguém tinha bloqueado a pessoa, enquanto o
 bloqueio existir, para ela não escapar dele entrando de novo.
 
 Todo mundo que entrou vê nome, foto, pontos, conquistas, jogos completos e
-reviews dos outros. A lista de jogos só aparece para amigos ou se a pessoa deixar o perfil
-público, e é lida da Steam na hora. O número da conta Steam não sai para ninguém:
+reviews dos outros. A lista de jogos só aparece para amigos ou se a pessoa deixar
+o perfil público, e é lida da Steam na hora. O número da conta Steam não sai para ninguém:
 cada pessoa tem um `id` sorteado.
 
 Para mudar as tabelas, lembre que elas já existem com dados: `CREATE TABLE IF NOT
@@ -116,7 +124,7 @@ Nenhum deles entra neste repositório, que é público.
 | --- | --- |
 | `CHAVE_STEAM` | Chave criada em <https://steamcommunity.com/dev/apikey> |
 | `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo e solta os bloqueios de quem apagou a conta |
-| `CONTA_DO_CRIADOR` | Opcional. Número da conta Steam (17 dígitos) de quem criou o app, a única que pode destacar a própria review. Crie como segredo: uma variável comum some na publicação seguinte |
+| `CONTA_DO_CRIADOR` | Opcional. Número da conta Steam (17 dígitos) de quem criou o app, a única que pode destacar a própria review e que cuida das denúncias. Crie como segredo: uma variável comum some na publicação seguinte |
 
 ## Publicar
 

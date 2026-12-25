@@ -316,6 +316,13 @@ test('uma conferência atrasada não desfaz o que a pessoa mudou depois', async 
   assert.deepEqual(await textos('2'), []);
 });
 
+test('muitas linhas vazias viram uma só', async () => {
+  await chegar('1', 'Bia');
+  await chegar('2', 'Téo');
+  await escrever('1', { ...hades, texto: `Um.\n\nDois.${'\n \r'.repeat(500)}\nTrês.` });
+  assert.deepEqual(await textos('2'), ['Um.\n\nDois.\n\nTrês.']);
+});
+
 const denunciar = async (conta: string, id: string, motivo: unknown = 'ofensa') =>
   (await pedir(conta, 'PUT', `/reviews/${id}/denuncia`, { motivo })).status;
 

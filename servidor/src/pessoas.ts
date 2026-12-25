@@ -268,23 +268,30 @@ export class Pessoas extends DurableObject<Ambiente> {
     return { publico: eu.publico === 1, pessoas, bloqueados };
   }
 
-  /** Quem tem `nome` no nome, com os mais parecidos primeiro. */
-  buscar(conta: string, nome: string): Pessoa[] {
+  /**
+   * Quem tem `nome` no nome, com os mais parecidos primeiro. Nulo se quem pergunta
+   * ainda não foi salvo: sem o id não dá para saber quem o bloqueou.
+   */
+  buscar(conta: string, nome: string): Pessoa[] | null {
+    const eu = this.#quem(conta);
+    if (!eu) return null;
     return this.#pessoas(
       `FROM pessoas p ${COM_AMIZADE}
       WHERE instr(p.nome_de_busca, ?2) > 0 AND p.id <> ?1 AND ${SEM_BLOQUEIO}
       ORDER BY p.nome_de_busca <> ?2, instr(p.nome_de_busca, ?2) <> 1, p.pontos DESC
       LIMIT ${RESULTADOS}`,
-      this.#quem(conta)?.id ?? '',
+      eu.id,
       paraBusca(nome),
     );
   }
 
   /** Nulo se `id` não existe, é de quem pergunta ou um dos dois bloqueou o outro. */
   pessoa(conta: string, id: string): Pessoa | null {
+    const eu = this.#quem(conta);
+    if (!eu) return null;
     const [pessoa] = this.#pessoas(
       `FROM pessoas p ${COM_AMIZADE} WHERE p.id = ?2 AND p.id <> ?1 AND ${SEM_BLOQUEIO}`,
-      this.#quem(conta)?.id ?? '',
+      eu.id,
       id,
     );
     return pessoa ?? null;
@@ -449,8 +456,9 @@ export class Pessoas extends DurableObject<Ambiente> {
   reviews(
     conta: string,
     { jogo, pular }: { jogo: string | null; pular: number },
-  ): { reviews: Review[]; temMais: boolean; media: number | null; quantas: number | null } {
-    const eu = this.#quem(conta)?.id ?? '';
+  ): { reviews: Review[]; temMais: boolean; media: number | null; quantas: number | null } | null {
+    const eu = this.#quem(conta)?.id;
+    if (!eu) return null;
     const daqui = `FROM reviews r JOIN pessoas p ON p.id = r.pessoa
       WHERE ${NO_AR} ${jogo === null ? '' : 'AND r.jogo_de_busca = ?2'}
         AND NOT EXISTS (SELECT 1 FROM denuncias WHERE review = r.id AND quem = ?1)`;

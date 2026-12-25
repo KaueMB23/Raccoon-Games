@@ -136,7 +136,7 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     if (paraBusca(nome).length < LETRAS_DA_BUSCA) {
       throw pedidoInvalido(`Escreva pelo menos ${LETRAS_DA_BUSCA} letras do nome.`);
     }
-    return pessoas.buscar(conta, nome);
+    return (await pessoas.buscar(conta, nome)) ?? falhar(semPerfil);
   },
   'GET /pessoas/{id}': async ({ conta, id, pessoas }) =>
     (await pessoas.pessoa(conta, id)) ?? falhar(pessoaNaoEncontrada),
@@ -165,10 +165,10 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     return {};
   },
 
-  'GET /reviews': ({ conta, busca, pessoas }) => {
+  'GET /reviews': async ({ conta, busca, pessoas }) => {
     const pular = Number(busca.get('pular') ?? 0);
     if (!Number.isSafeInteger(pular) || pular < 0) throw pedidoInvalido('Página inválida.');
-    return pessoas.reviews(conta, { jogo: busca.get('jogo'), pular });
+    return (await pessoas.reviews(conta, { jogo: busca.get('jogo'), pular })) ?? falhar(semPerfil);
   },
   'PUT /reviews/{id}/util': async ({ conta, id, pessoas }) =>
     (await pessoas.acharUtil(conta, id, true)) ? {} : falhar(reviewNaoEncontrada),

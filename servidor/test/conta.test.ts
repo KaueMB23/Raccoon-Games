@@ -147,6 +147,20 @@ test('bloquear desfaz a amizade, e um não acha mais o outro', async () => {
   assert.equal((await pedir(bia, 'PUT', '/bloqueados/inventado')).status, 404);
 });
 
+test('quem apagou a conta não acha ninguém antes de ter perfil de novo', async () => {
+  const bia = await chegar('1', 'Bia');
+  const teo = await chegar('2', 'Téo');
+  const idDaBia = (await achar(teo, 'bia'))!.id;
+  await pedir(bia, 'PUT', `/bloqueados/${(await achar(bia, 'teo'))!.id}`);
+  await pedir(teo, 'DELETE', '/perfil');
+
+  // Entrou de novo, com o perfil da Steam fechado: o app não consegue salvá-lo.
+  const deVolta = await entrar('2', -5);
+  assert.equal((await pedir(deVolta, 'GET', '/pessoas?nome=bia')).status, 409);
+  assert.equal((await pedir(deVolta, 'GET', `/pessoas/${idDaBia}`)).status, 404);
+  assert.equal((await pedir(deVolta, 'GET', '/reviews')).status, 409);
+});
+
 test('apagar a conta e voltar não escapa do bloqueio', async () => {
   const bia = await chegar('1', 'Bia');
   const teo = await chegar('2', 'Téo');

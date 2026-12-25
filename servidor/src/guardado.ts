@@ -8,6 +8,9 @@ const LETRAS_DO_NOME = 200;
 /** O mesmo limite do campo de texto do app, em lib/telas/escrever_review.dart. */
 const LETRAS_DA_REVIEW = 4000;
 
+/** Duas ou mais seguidas. Sem juntar, uma review só ocuparia a lista de todo mundo. */
+const LINHAS_VAZIAS = /\n(?:[^\S\n]*\n){2,}/g;
+
 /** Por pessoa, contra spam. Ficam as mais novas, que o app manda primeiro. */
 const REVIEWS = 500;
 
@@ -42,15 +45,15 @@ export interface ReviewDaCopia {
 /**
  * As reviews da cópia, no máximo uma por jogo e só as que têm o formato certo.
  * Sem a data em `escrita`, a review é de quando o app dizia que ninguém mais a
- * via, e a pessoa ainda não escolheu publicar. As conquistas, as horas e a capa que o app mandou ficam de fora: quem as diz
- * para os outros é a Steam.
+ * via, e a pessoa ainda não escolheu publicar. As conquistas, as horas e a capa
+ * que o app mandou ficam de fora: quem as diz para os outros é a Steam.
  */
 export function reviewsDaCopia(guardado: string | null): ReviewDaCopia[] {
   const porJogo = new Map<string, ReviewDaCopia>();
   for (const review of lista(guardado, 'reviews')) {
     const { nota, plataforma } = review;
     const jogo = texto(review.jogo, LETRAS_DO_NOME);
-    const escrito = texto(review.texto, LETRAS_DA_REVIEW);
+    const escrito = texto(review.texto, LETRAS_DA_REVIEW).replace(LINHAS_VAZIAS, '\n\n');
     const serve =
       paraBusca(jogo) &&
       escrito &&
