@@ -15,6 +15,20 @@ void main() {
       expect(Nivel.dosPontos(36 + 72).numero, 3);
     });
 
+    test('depois do nível 30 cada nível pede só 2 pontos a mais', () {
+      expect(Nivel.custoDoNivel(30), 1080);
+      expect(Nivel.custoDoNivel(31), 1082);
+      for (final (nivel, total) in [
+        (28, 13608),
+        (40, 26550),
+        (100, 96090),
+        (140, 146450),
+      ]) {
+        expect(Nivel.dosPontos(total).numero, nivel);
+        expect(Nivel.dosPontos(total - 1).numero, nivel - 1);
+      }
+    });
+
     test('13.270 pontos dão nível 27, faltando 338', () {
       final nivel = Nivel.dosPontos(13270);
       expect(nivel.numero, 27);

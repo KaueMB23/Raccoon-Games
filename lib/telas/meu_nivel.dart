@@ -57,7 +57,8 @@ class TelaMeuNivel extends StatelessWidget {
         const Divisoria(),
         const SizedBox(height: 10),
         Text(
-          'Cada nível pede ${Nivel.passo} pontos a mais que o anterior. Do '
+          'Até o nível ${Nivel.virada}, cada nível pede ${Nivel.passo} pontos '
+          'a mais que o anterior. Depois, só ${Nivel.passoDepois} a mais. Do '
           '${nivel.numero} ao ${nivel.numero + 1} são ${milhar(nivel.custo)}.',
           style: Textos.pequeno.copyWith(fontSize: 15),
         ),

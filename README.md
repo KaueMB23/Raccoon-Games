@@ -44,7 +44,8 @@ não pode vir dentro do aplicativo nem entrar neste repositório.
 ## Regra do nível
 
 - Ultra rara vale 150 pontos, rara 60, incomum 25 e comum 10.
-- Ir do nível N ao N+1 custa 36 × N pontos.
+- Ir do nível N ao N+1 custa 36 × N pontos até o nível 30. Depois, custa
+  1.080 + 2 × (N − 30).
 - A mesma conquista em duas plataformas conta uma vez só.
 - Jogos adicionados à mão não contam.
 
