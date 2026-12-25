@@ -53,6 +53,15 @@ Nenhum dos dois entra neste repositório, que é público.
 | `CHAVE_STEAM` | Chave criada em <https://steamcommunity.com/dev/apikey> |
 | `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo |
 
+## Publicar
+
+No painel da Cloudflare, em **Workers & Pages > Create application > GitHub**,
+escolha este repositório, use o nome `raccoon-games` e a pasta raiz `servidor`.
+Depois da primeira publicação, crie os dois segredos em **Settings > Variables
+and Secrets**. Daí em diante, cada mudança na `main` publica sozinha.
+
+Sem os segredos, o servidor responde erro 500 a tudo.
+
 ## Limites
 
 - A Steam permite 100 mil consultas por dia. Abrir a biblioteca gasta 14 em uma
