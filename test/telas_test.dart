@@ -42,6 +42,7 @@ void main() {
     await abrirApp(tester);
     expect(find.text('Farejador'), findsOneWidget);
     expect(find.bySemanticsLabel('Raccoon Games'), findsOneWidget);
+    expect(find.bySemanticsLabel('Nível 27, rank Farejador'), findsOneWidget);
     await tester.tap(find.text('Ver meu nível'));
     await tester.pumpAndSettle();
     expect(find.text('Rank Farejador'), findsOneWidget);

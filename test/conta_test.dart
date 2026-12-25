@@ -243,7 +243,16 @@ void main() {
     await abrirApp(tester, repositorio: servidor.repositorio);
     await tester.tap(find.text('Ver meu nível'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Passou do limite por jogo'));
+    await tester.scrollUntilVisible(
+      find.text('Passou do limite por jogo'),
+      100,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .hitTestable()
+          .first,
+    );
     expect(find.text('−2.000'), findsOneWidget);
 
     await abrirAba(tester, 'Jogos');

@@ -165,6 +165,7 @@ class _NumeroEMascote extends StatelessWidget {
                     left: 0,
                     top: 0,
                     child: Semantics(
+                      container: true,
                       label: 'Nível ${nivel.numero}, rank ${nivel.rank.nome}',
                       excludeSemantics: true,
                       child: Column(

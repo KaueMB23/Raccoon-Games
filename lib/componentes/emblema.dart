@@ -12,6 +12,7 @@ class Emblema extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     header: true,
     label: 'Raccoon Games',
     excludeSemantics: true,
