@@ -96,6 +96,17 @@ cada pessoa tem um `id` sorteado.
 Para mudar as tabelas, lembre que elas já existem com dados: `CREATE TABLE IF NOT
 EXISTS` não altera a que já está lá.
 
+## PlayStation, em teste
+
+`GET /playstation/teste?nome=` diz se dá para ler daqui os troféus de alguém, e em
+que etapa parou se não der. O app não usa, e o endereço só responde a quem tem a
+chave do teste, que fica fora do repositório.
+
+A Sony não oferece leitura oficial, e os termos dela proíbem robôs. Por isso a
+leitura usa uma conta da PSN que é só do app, que pode ser banida, e só enxerga
+quem deixa os troféus visíveis para qualquer pessoa. O código de um usuário nunca
+deve ser pedido: ele vale como a senha.
+
 ## Login no app
 
 1. Sorteie um `segredo` e calcule o `desafio`: SHA-256 dele em base64url, sem `=`.
@@ -125,6 +136,7 @@ Nenhum deles entra neste repositório, que é público.
 | `CHAVE_STEAM` | Chave criada em <https://steamcommunity.com/dev/apikey> |
 | `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo e solta os bloqueios de quem apagou a conta |
 | `CONTA_DO_CRIADOR` | Opcional. Número da conta Steam (17 dígitos) de quem criou o app, a única que pode destacar a própria review e que cuida das denúncias. Crie como segredo: uma variável comum some na publicação seguinte |
+| `CODIGO_DA_PSN` | Opcional. Código `npsso` da conta da PSN que é só do app, para o teste do PlayStation. Vence em uns 2 meses |
 
 ## Publicar
 
