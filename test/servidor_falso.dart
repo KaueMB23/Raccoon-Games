@@ -39,6 +39,16 @@ class ServidorFalso {
   /// A Steam responde quando o servidor confere as reviews.
   bool podePublicar = true;
 
+  /// Os jogos das reviews da pessoa que quem criou o app tirou do ar.
+  final foraDoAr = <String>[];
+
+  /// O motivo que a pessoa deu para cada review que denunciou.
+  final denunciadas = <String, String>{};
+
+  /// O que quem criou o app recebe, e o que decidiu: tirar do ar ou não.
+  final denuncias = <Map<String, Object?>>[];
+  final julgadas = <String, bool>{};
+
   /// As reviews dos outros, da mais nova para a mais antiga.
   final reviews = [
     _review('r-bia', 'bia', 'Bia', jogo: 'Gato Quântico', nota: 4, ganhas: 5),
@@ -99,6 +109,9 @@ class ServidorFalso {
     'relacao': relacao,
     'mostraJogos': relacao == 'amigos',
   };
+
+  set criador(bool criador) =>
+      conta['perfil'] = {...conta['perfil']! as Map, 'criador': criador};
 
   final conta = <String, Object?>{
     'perfil': {'nome': 'Téo Teste', 'foto': null},
@@ -267,15 +280,23 @@ class ServidorFalso {
       ..['mostraJogos'] = relacao == 'amigos';
     switch ((pedido.method, partes.first)) {
       case ('GET', 'guardado'):
-        return _json({'dados': guardado, 'publicado': publicado});
+        return _json({
+          'dados': guardado,
+          'publicado': publicado,
+          'foraDoAr': foraDoAr,
+        });
       case ('PUT', 'guardado'):
         guardado = corpo;
         publicado =
             podePublicar && pedido.url.queryParameters.containsKey('reviews');
-        return _json({'publicado': publicado});
+        return _json({'publicado': publicado, 'foraDoAr': foraDoAr});
       case ('GET', 'reviews'):
         final jogo = pedido.url.queryParameters['jogo'];
-        final daqui = reviews.where((r) => jogo == null || r['jogo'] == jogo);
+        final daqui = reviews.where(
+          (r) =>
+              (jogo == null || r['jogo'] == jogo) &&
+              !denunciadas.containsKey(r['id']),
+        );
         final notas = [
           for (final review in daqui) review['nota'] as int,
           for (final review in guardado?['reviews'] as List? ?? const [])
@@ -290,6 +311,14 @@ class ServidorFalso {
               : notas.reduce((a, b) => a + b) / notas.length,
           'quantas': jogo == null ? null : notas.length,
         });
+      case ('PUT', 'reviews') when partes.last == 'denuncia':
+        denunciadas[partes[1]] = corpo!['motivo'] as String;
+        return _json({});
+      case ('GET', 'denuncias'):
+        return _json(denuncias);
+      case ('PUT', 'denuncias'):
+        julgadas[partes[1]] = corpo!['tirar'] as bool;
+        return _json({});
       case ('PUT' || 'DELETE', 'reviews'):
         final util = pedido.method == 'PUT';
         final review = reviews.firstWhere((r) => r['id'] == partes[1]);

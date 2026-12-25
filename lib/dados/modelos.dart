@@ -411,6 +411,33 @@ class PaginaDeReviews {
   final int quantas;
 }
 
+/// Por que alguém denunciou uma review. São os mesmos do servidor, em
+/// servidor/src/pessoas.ts.
+enum MotivoDaDenuncia {
+  ofensa('Ofensa ou ataque'),
+  propaganda('Propaganda ou golpe'),
+  spoiler('Spoiler sem aviso'),
+  outro('Outro motivo');
+
+  const MotivoDaDenuncia(this.nome);
+
+  final String nome;
+}
+
+/// Uma review denunciada, como quem criou o app a vê.
+@immutable
+class Denuncia {
+  const Denuncia(this.review, {required this.motivos, this.tirada = false});
+
+  final Review review;
+
+  /// Quantas pessoas deram cada motivo. O servidor não diz quem elas são.
+  final Map<MotivoDaDenuncia, int> motivos;
+
+  /// Já saiu do ar.
+  final bool tirada;
+}
+
 @immutable
 class ContaLigada {
   const ContaLigada(this.plataforma, this.situacao, {this.vencida = false});

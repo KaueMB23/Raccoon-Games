@@ -71,8 +71,10 @@ class EstadoDoApp extends ChangeNotifier {
   Copia _copia = Copia.nunca;
   bool _copiando = false;
 
-  /// As reviews que estão na conta já aparecem iguais para todo mundo.
-  bool _publicado = false;
+  Situacao _situacao = _semSituacao;
+  static const Situacao _semSituacao = (publicado: false, foraDoAr: {});
+
+  List<Denuncia> _denuncias = const [];
 
   /// Muda a cada coisa que a pessoa faz no app.
   int _mudancas = 0;
@@ -107,7 +109,7 @@ class EstadoDoApp extends ChangeNotifier {
 
   Publicacao get publicacao {
     if (!_temConta) return Publicacao.semConta;
-    if (_copia == Copia.emDia && _publicado) return Publicacao.noAr;
+    if (_copia == Copia.emDia && _situacao.publicado) return Publicacao.noAr;
     return _copiando ? Publicacao.aCaminho : Publicacao.falhou;
   }
 
@@ -146,7 +148,8 @@ class EstadoDoApp extends ChangeNotifier {
     }
     notifyListeners();
     // O servidor só conhece a pessoa depois que a biblioteca dela é lida.
-    if (_erro == null) await (amizades.atualizar(), _copiar()).wait;
+    if (_erro != null) return;
+    await (amizades.atualizar(), _copiar(), _lerDenuncias()).wait;
   }
 
   /// Troca os dados das contas. O que a pessoa fez no app continua, ou dá lugar
@@ -223,21 +226,19 @@ class EstadoDoApp extends ChangeNotifier {
         final daConta = await _repositorio.lerFeitos();
         if (saidas != _saidas) return;
         _juntar(daConta.feitos);
-        _publicado = daConta.publicado;
+        _situacao = daConta.situacao;
         // Está na conta, mas não para os outros: a Steam não respondeu na hora
         // de conferir, ou uma versão antiga do app guardou.
-        publicar = !_publicado;
+        publicar = !_situacao.publicado;
       }
       while (publicar || _copia == Copia.pendente) {
         publicar = false;
         final mudancas = _mudancas;
-        final publicado = await _repositorio.guardarFeitos(_feitos);
+        final situacao = await _repositorio.guardarFeitos(_feitos);
         if (saidas != _saidas) return;
-        _publicado = publicado;
+        _situacao = situacao;
         // A média do jogo conta a review da pessoa.
-        _listas.forEach((jogo, lista) {
-          if (jogo.isNotEmpty) lista.envelhecer();
-        });
+        _envelhecerOsJogos();
         // A pessoa pode ter mudado mais alguma coisa enquanto isto ia.
         if (mudancas == _mudancas) _copia = Copia.emDia;
       }
@@ -279,7 +280,8 @@ class EstadoDoApp extends ChangeNotifier {
     _temConta = false;
     _carregou = false;
     _erro = null;
-    _publicado = false;
+    _situacao = _semSituacao;
+    _denuncias = const [];
     _uteis.clear();
     for (final lista in _listas.values) {
       lista.largar();
@@ -491,6 +493,61 @@ class EstadoDoApp extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+  }
+
+  /// As listas de um jogo só, que trazem a média dele.
+  void _envelhecerOsJogos() => _listas.forEach((jogo, lista) {
+    if (jogo.isNotEmpty) lista.envelhecer();
+  });
+
+  /// A própria pessoa escreveu a review sobre [jogo], ela foi denunciada e quem
+  /// criou o app a tirou do ar.
+  bool foraDoAr(String jogo) =>
+      _situacao.foraDoAr.any((nome) => paraBusca(nome) == paraBusca(jogo));
+
+  /// Conta para quem criou o app o que há de errado com a review, que deixa de
+  /// aparecer neste celular.
+  Future<void> denunciar(Review review, MotivoDaDenuncia motivo) async {
+    final id = review.id;
+    if (id == null) return;
+    await _repositorio.denunciar(id, motivo);
+    for (final lista in _listas.values) {
+      lista.tirar(id);
+    }
+    _envelhecerOsJogos();
+    notifyListeners();
+  }
+
+  /// O que quem criou o app precisa olhar e depois o que já tirou do ar. Vazia
+  /// para os outros.
+  List<Denuncia> get denuncias => _denuncias;
+
+  Future<void> _lerDenuncias() async {
+    if (!perfil.criador) return;
+    final saidas = _saidas;
+    try {
+      final denuncias = await _repositorio.denuncias();
+      if (saidas != _saidas) return;
+      _denuncias = denuncias;
+      notifyListeners();
+    } on ErroDeDados {
+      // A próxima atualização tenta de novo.
+    }
+  }
+
+  /// Tira a review do ar, ou a deixa ou põe de volta.
+  Future<void> julgar(Denuncia denuncia, {required bool tirar}) async {
+    final review = denuncia.review;
+    await _repositorio.julgar(review.id!, tirar: tirar);
+    _denuncias = [
+      for (final outra in _denuncias)
+        if (outra.review.id != review.id) outra,
+      if (tirar) Denuncia(review, motivos: denuncia.motivos, tirada: true),
+    ];
+    for (final lista in _listas.values) {
+      lista.envelhecer();
+    }
+    notifyListeners();
   }
 
   /// Como está a ligação com [plataforma]. Nula se a conta não foi ligada.

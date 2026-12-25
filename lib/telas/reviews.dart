@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
 import '../componentes/cartao_da_review.dart';
+import '../componentes/icone.dart';
 import '../componentes/ligar_steam.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
@@ -82,6 +83,7 @@ class _TelaReviewsState extends State<TelaReviews> {
             ),
             const SizedBox(height: 12),
           ],
+          if (estado.denuncias.isNotEmpty) const _AvisoDasDenuncias(),
           if (estado.temConta) const _AvisoDasMinhas(),
           if (reviews.isEmpty && !faltaLer && (soMinhas || estado.temConta))
             Padding(
@@ -102,6 +104,45 @@ class _TelaReviewsState extends State<TelaReviews> {
             ),
           if (estado.temConta && !soMinhas) FimDasReviews(outras),
         ],
+      ),
+    );
+  }
+}
+
+/// Só para quem criou o app, quando há alguma review denunciada.
+class _AvisoDasDenuncias extends StatelessWidget {
+  const _AvisoDasDenuncias();
+
+  @override
+  Widget build(BuildContext context) {
+    final paraVer = EstadoDoApp.of(context).denuncias
+        .where((d) => !d.tirada)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        button: true,
+        child: Cartao(
+          raio: 18,
+          aoTocar: () => context.go(Rotas.denuncias),
+          child: Row(
+            spacing: 12,
+            children: [
+              Icone(
+                Icones.denunciar,
+                cor: paraVer > 0 ? Cores.dourado : Cores.textoSuave,
+              ),
+              Expanded(
+                child: Text(switch (paraVer) {
+                  0 => 'Reviews que saíram do ar',
+                  1 => '1 review denunciada para olhar',
+                  _ => '$paraVer reviews denunciadas para olhar',
+                }, style: Textos.corpoForte),
+              ),
+              Icone(Icones.avancar, tamanho: 22, cor: Cores.textoSuave),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -133,6 +174,12 @@ class _AvisoDasMinhas extends StatelessWidget {
                     : 'As $soMinhas que você escreveu antes desta versão '
                           'continuam só com você, até você publicar.',
                 style: Textos.corpo.copyWith(color: Cores.textoSuave),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Vão junto seu nome, sua foto, seu nível, suas horas e suas '
+                'conquistas no jogo.',
+                style: Textos.pequeno,
               ),
               const SizedBox(height: 14),
               Pilula.larga(

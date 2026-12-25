@@ -40,7 +40,7 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
   int _nota = 0;
   bool _spoiler = false;
   bool _destaque = false;
-  bool _publicada = false;
+  Review? _publicada;
   bool _iniciada = false;
 
   @override
@@ -102,24 +102,23 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
     final estado = EstadoDoApp.of(context);
     final progresso = jogo!.edicaoPrincipal.progresso;
     final comConquistas = progresso != null && !progresso.semConquistas;
-    estado.publicarReview(
-      Review(
-        autor: estado.perfil.nome,
-        nivelDoAutor: estado.nivel.numero,
-        jogo: jogo.nome,
-        capa: jogo.capa,
-        plataforma: jogo.edicaoPrincipal.plataforma,
-        horas: jogo.horas,
-        ganhas: comConquistas ? progresso.ganhas : null,
-        total: comConquistas ? progresso.total : null,
-        nota: _nota,
-        texto: texto,
-        minha: true,
-        spoiler: _spoiler,
-        destaque: _destaque,
-      ),
+    final review = Review(
+      autor: estado.perfil.nome,
+      nivelDoAutor: estado.nivel.numero,
+      jogo: jogo.nome,
+      capa: jogo.capa,
+      plataforma: jogo.edicaoPrincipal.plataforma,
+      horas: jogo.horas,
+      ganhas: comConquistas ? progresso.ganhas : null,
+      total: comConquistas ? progresso.total : null,
+      nota: _nota,
+      texto: texto,
+      minha: true,
+      spoiler: _spoiler,
+      destaque: _destaque,
     );
-    setState(() => _publicada = true);
+    estado.publicarReview(review);
+    setState(() => _publicada = review);
   }
 
   void _apagar(Review review) {
@@ -135,7 +134,7 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
 
   @override
   Widget build(BuildContext context) {
-    if (_publicada) return _Publicada(destaque: _destaque);
+    if (_publicada case final review?) return _Publicada(review);
     final anterior = switch (_jogo) {
       final jogo? => EstadoDoApp.of(context).minhaReviewDe(jogo),
       null => null,
@@ -352,16 +351,22 @@ class _NotaEmPatas extends StatelessWidget {
 }
 
 class _Publicada extends StatelessWidget {
-  const _Publicada({required this.destaque});
+  const _Publicada(this.review);
 
-  final bool destaque;
+  final Review review;
 
   @override
   Widget build(BuildContext context) {
-    final (titulo, texto) = switch (EstadoDoApp.of(context).publicacao) {
+    final estado = EstadoDoApp.of(context);
+    final (titulo, texto) = switch (estado.publicacao) {
+      Publicacao.noAr when estado.foraDoAr(review.jogo) => (
+        'Review guardada',
+        'Só você a vê. Sua review deste jogo saiu do ar depois de uma '
+            'denúncia, e quem criou o app decide se ela volta.',
+      ),
       Publicacao.noAr => (
         'Review publicada',
-        destaque
+        review.destaque
             ? 'Ela já aparece em destaque para todo mundo na aba Reviews.'
             : 'Ela já aparece para todo mundo na aba Reviews.',
       ),

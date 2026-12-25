@@ -19,6 +19,7 @@ enum Icones {
   buscar('search'),
   cadeado('lock'),
   certo('check'),
+  denunciar('flag'),
   sairDoApp('ext'),
   pata('pata');
 

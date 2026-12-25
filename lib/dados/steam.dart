@@ -117,13 +117,13 @@ class RepositorioSteam implements Repositorio {
       : null;
 
   @override
-  Future<({Feitos? feitos, bool publicado})> lerFeitos() async {
+  Future<({Feitos? feitos, Situacao situacao})> lerFeitos() async {
     final guardado = await _pedirDaConta('GET', '/guardado') as Map;
     final dados = guardado['dados'] as Map?;
     try {
       return (
         feitos: dados == null ? null : Feitos.deJson(dados),
-        publicado: guardado['publicado'] == true,
+        situacao: _situacao(guardado),
       );
     } on Object {
       // Uma versão mais nova do app pode ter guardado de outro jeito.
@@ -134,16 +134,15 @@ class RepositorioSteam implements Repositorio {
   }
 
   @override
-  Future<bool> guardarFeitos(Feitos feitos) async {
+  Future<Situacao> guardarFeitos(Feitos feitos) async => _situacao(
     // Com "reviews", o servidor também mostra as reviews para os outros.
-    final guardado = await _pedirDaConta(
+    await _pedirDaConta(
       'PUT',
       '/guardado',
       busca: {'reviews': '1'},
       corpo: feitos.paraJson(),
-    ) as Map;
-    return guardado['publicado'] == true;
-  }
+    ) as Map,
+  );
 
   @override
   Future<PaginaDeReviews> reviews({String jogo = '', int pular = 0}) async {
@@ -165,6 +164,32 @@ class RepositorioSteam implements Repositorio {
   @override
   Future<void> acharUtil(String review, {required bool util}) =>
       _pedirDaConta(util ? 'PUT' : 'DELETE', '/reviews/$review/util');
+
+  @override
+  Future<void> denunciar(String review, MotivoDaDenuncia motivo) =>
+      _pedirDaConta(
+        'PUT',
+        '/reviews/$review/denuncia',
+        corpo: {'motivo': motivo.name},
+      );
+
+  @override
+  Future<List<Denuncia>> denuncias() async => [
+    for (final denuncia in await _pedirDaConta('GET', '/denuncias') as List)
+      Denuncia(
+        _review(denuncia['review'] as Map),
+        motivos: {
+          for (final motivo in MotivoDaDenuncia.values)
+            if (denuncia['motivos'][motivo.name] case final int quantas)
+              motivo: quantas,
+        },
+        tirada: denuncia['tirada'] as bool,
+      ),
+  ];
+
+  @override
+  Future<void> julgar(String review, {required bool tirar}) =>
+      _pedirDaConta('PUT', '/denuncias/$review', corpo: {'tirar': tirar});
 
   @override
   Future<Circulo> amigos() async {
@@ -345,6 +370,14 @@ Pessoa _pessoa(Map pessoa) => Pessoa(
   casos: pessoa['casos'] as int,
   relacao: Relacao.values.byName(pessoa['relacao'] as String),
   mostraJogos: pessoa['mostraJogos'] as bool,
+);
+
+Situacao _situacao(Map guardado) => (
+  publicado: guardado['publicado'] == true,
+  foraDoAr: {
+    // O servidor pode demorar uns minutos a mais que o app para atualizar.
+    ...(guardado['foraDoAr'] as List? ?? const []).cast<String>(),
+  },
 );
 
 Review _review(Map review) {

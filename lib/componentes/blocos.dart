@@ -295,12 +295,16 @@ class BotaoRedondo extends StatelessWidget {
     required this.descricao,
     required this.aoTocar,
     this.cor = Colors.transparent,
+    this.corDoIcone = Cores.texto,
+    this.tamanhoDoIcone = 22,
   });
 
   final Icones icone;
   final String descricao;
   final VoidCallback aoTocar;
   final Color cor;
+  final Color corDoIcone;
+  final double tamanhoDoIcone;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -315,7 +319,9 @@ class BotaoRedondo extends StatelessWidget {
         onTap: aoTocar,
         child: SizedBox.square(
           dimension: alturaDeToque,
-          child: Center(child: Icone(icone, tamanho: 22)),
+          child: Center(
+            child: Icone(icone, tamanho: tamanhoDoIcone, cor: corDoIcone),
+          ),
         ),
       ),
     ),

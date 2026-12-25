@@ -103,6 +103,86 @@ void main() {
     expect(find.text('Útil, 3'), findsOneWidget);
   });
 
+  testWidgets('denunciar esconde a review e manda o motivo', (tester) async {
+    await abrirReviews(tester);
+    final bandeira = find.bySemanticsLabel('Denunciar a review de Bia');
+    await tester.tap(bandeira);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bia não fica sabendo'), findsOneWidget);
+
+    servidor.semInternet = true;
+    await tester.tap(find.text('Spoiler sem aviso'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Confira a internet'), findsOneWidget);
+    expect(find.text('Review de Bia.'), findsOneWidget);
+
+    servidor.semInternet = false;
+    await tester.tap(bandeira);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spoiler sem aviso'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Denúncia enviada'), findsOneWidget);
+    expect(servidor.denunciadas, {'r-bia': 'spoiler'});
+    expect(find.text('Review de Bia.'), findsNothing);
+    expect(find.text('Review de Nina.'), findsOneWidget);
+    // Só quem criou o app tem o que olhar.
+    expect(servidor.pedidos, isNot(contains('/denuncias')));
+  });
+
+  testWidgets('quem criou o app tira do ar, põe de volta ou mantém', (
+    tester,
+  ) async {
+    servidor.criador = true;
+    final [bia, nina] = servidor.reviews;
+    servidor.denuncias.addAll([
+      {
+        'review': bia,
+        'motivos': {'ofensa': 2, 'outro': 1},
+        'tirada': false,
+      },
+      {
+        'review': nina,
+        'motivos': {'propaganda': 1},
+        'tirada': false,
+      },
+    ]);
+    await abrirReviews(tester);
+    await tester.tap(find.text('2 reviews denunciadas para olhar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ofensa ou ataque (2), Outro motivo'), findsOneWidget);
+
+    await tester.tap(find.text('Tirar do ar').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('saiu do ar'), findsOneWidget);
+    expect(find.text('Fora do ar'), findsOneWidget);
+    await tocar(tester, find.text('Manter'));
+    expect(servidor.julgadas, {'r-bia': true, 'r-nina': false});
+    expect(find.text('Nenhuma review para olhar agora.'), findsOneWidget);
+    expect(find.text('Review de Nina.'), findsNothing);
+
+    await tocar(tester, find.text('Pôr de volta'));
+    expect(servidor.julgadas['r-bia'], isFalse);
+    expect(find.text('Fora do ar'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('denunciada'), findsNothing);
+    expect(find.text('Review de Bia.'), findsOneWidget);
+  });
+
+  testWidgets('quem escreveu sabe que a review saiu do ar', (tester) async {
+    servidor.foraDoAr.add('gato quântico');
+    final estado = await abrirReviews(tester);
+    expect(find.textContaining('Fora do ar'), findsNothing);
+    estado.publicarReview(_minha);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Só você a vê'), findsOneWidget);
+    await tester.tap(find.text('Editar'));
+    await tester.pumpAndSettle();
+    await tocar(tester, find.text('Publicar review'));
+    expect(find.text('Review guardada'), findsOneWidget);
+    expect(find.textContaining('decide se ela volta'), findsOneWidget);
+  });
+
   testWidgets('listas compridas vêm aos poucos', (tester) async {
     for (final n in [1, 2, 3]) {
       servidor.reviews.add({
@@ -249,10 +329,7 @@ void main() {
 
   test('só quem o servidor diz que criou o app pode destacar', () async {
     expect((await servidor.repositorio.carregar()).perfil.criador, isFalse);
-    servidor.conta['perfil'] = {
-      ...servidor.conta['perfil']! as Map,
-      'criador': true,
-    };
+    servidor.criador = true;
     expect((await servidor.repositorio.carregar()).perfil.criador, isTrue);
   });
 
@@ -262,6 +339,16 @@ void main() {
   ]) {
     testWidgets('as telas de reviews cabem: $nome', (tester) async {
       await SharedPreferencesAsync().setString('feito_no_app', _antiga);
+      servidor
+        ..criador = true
+        ..foraDoAr.add('Gato Quântico')
+        ..denuncias.add({
+          'review': servidor.reviews.last,
+          'motivos': {
+            for (final motivo in MotivoDaDenuncia.values) motivo.name: 12,
+          },
+          'tirada': false,
+        });
       await abrirApp(
         tester,
         repositorio: servidor.repositorio,
@@ -270,12 +357,19 @@ void main() {
         letra: letra,
       );
       await abrirAba(tester, 'Reviews');
+      await tocar(tester, find.text('1 review denunciada para olhar'));
+      expect(find.text('Tirar do ar'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Voltar'));
+      await tester.pumpAndSettle();
       await abrirAba(tester, 'Jogos');
       await tester.tap(find.text('Gato Quântico'));
       await tester.pumpAndSettle();
       await tocar(tester, find.text('Abrir página do jogo'));
       await tocar(tester, find.textContaining('Ler '));
       expect(find.text('Review de Bia.'), findsOneWidget);
+      await tocar(tester, find.bySemanticsLabel('Denunciar a review de Bia'));
+      await tocar(tester, find.text('Outro motivo'));
+      expect(find.text('Review de Bia.'), findsNothing);
     });
   }
 }

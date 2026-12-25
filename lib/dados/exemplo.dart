@@ -27,12 +27,14 @@ class RepositorioExemplo implements Repositorio {
   @override
   Future<void> apagarConta() async {}
 
-  @override
-  Future<({Feitos? feitos, bool publicado})> lerFeitos() async =>
-      (feitos: Feitos(reviews: [_minhaReview]), publicado: true);
+  static const Situacao _situacao = (publicado: true, foraDoAr: {});
 
   @override
-  Future<bool> guardarFeitos(Feitos feitos) async => true;
+  Future<({Feitos? feitos, Situacao situacao})> lerFeitos() async =>
+      (feitos: Feitos(reviews: [_minhaReview]), situacao: _situacao);
+
+  @override
+  Future<Situacao> guardarFeitos(Feitos feitos) async => _situacao;
 
   @override
   Future<PaginaDeReviews> reviews({String jogo = '', int pular = 0}) async {
@@ -53,6 +55,15 @@ class RepositorioExemplo implements Repositorio {
 
   @override
   Future<void> acharUtil(String review, {required bool util}) async {}
+
+  @override
+  Future<void> denunciar(String review, MotivoDaDenuncia motivo) async {}
+
+  @override
+  Future<List<Denuncia>> denuncias() async => const [];
+
+  @override
+  Future<void> julgar(String review, {required bool tirar}) async {}
 
   @override
   Future<Circulo> amigos() async => Circulo(

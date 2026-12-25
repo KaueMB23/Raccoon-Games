@@ -45,6 +45,12 @@ class ListaDeReviews extends ChangeNotifier {
   /// novo.
   void envelhecer() => _velha = true;
 
+  /// Tira uma review daqui, sem precisar ler tudo de novo.
+  void tirar(String id) => _reviews = [
+    for (final review in _reviews)
+      if (review.id != id) review,
+  ];
+
   /// Lê a lista se ela envelheceu. Quem escuta só é avisado depois, então dá
   /// para chamar ao desenhar uma tela.
   void conferir() {

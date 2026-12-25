@@ -1,6 +1,11 @@
 import 'feitos.dart';
 import 'modelos.dart';
 
+/// Como as reviews da pessoa estão para os outros: se as que estão guardadas na
+/// conta já aparecem iguais para todo mundo, e os jogos das que foram tiradas do
+/// ar depois de uma denúncia.
+typedef Situacao = ({bool publicado, Set<String> foraDoAr});
+
 /// De onde vêm os dados do app: as contas de verdade (steam.dart) ou o exemplo
 /// (exemplo.dart).
 ///
@@ -25,16 +30,25 @@ abstract interface class Repositorio {
   Future<void> apagarConta();
 
   /// O que a pessoa fez no app e está guardado na conta dela, nulo se nunca foi
-  /// guardado, e se as reviews de lá já aparecem iguais para todo mundo.
-  Future<({Feitos? feitos, bool publicado})> lerFeitos();
+  /// guardado.
+  Future<({Feitos? feitos, Situacao situacao})> lerFeitos();
 
-  /// Guarda na conta e publica as reviews. Falso se guardou, mas ainda não deu
-  /// para publicar.
-  Future<bool> guardarFeitos(Feitos feitos);
+  /// Guarda na conta e publica as reviews. Pode guardar sem conseguir publicar.
+  Future<Situacao> guardarFeitos(Feitos feitos);
 
   /// As reviews dos outros, depois das [pular] primeiras. Com [jogo], só as dele.
   Future<PaginaDeReviews> reviews({String jogo = '', int pular = 0});
   Future<void> acharUtil(String review, {required bool util});
+
+  /// O servidor deixa de mostrar a review a quem a denunciou.
+  Future<void> denunciar(String review, MotivoDaDenuncia motivo);
+
+  /// Só para quem criou o app: as reviews que falta olhar e depois as que já
+  /// saíram do ar.
+  Future<List<Denuncia>> denuncias();
+
+  /// Só para quem criou o app: tira a review do ar, ou a deixa ou põe de volta.
+  Future<void> julgar(String review, {required bool tirar});
 
   Future<Circulo> amigos();
   Future<List<Pessoa>> buscarPessoas(String nome);

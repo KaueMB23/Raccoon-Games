@@ -10,6 +10,7 @@ import 'telas/adicionar_jogo.dart';
 import 'telas/amigos.dart';
 import 'telas/boas_vindas.dart';
 import 'telas/casos_encerrados.dart';
+import 'telas/denuncias.dart';
 import 'telas/desejos.dart';
 import 'telas/detalhe_do_jogo.dart';
 import 'telas/escrever_review.dart';
@@ -29,6 +30,7 @@ abstract final class Rotas {
   static const jogos = '/jogos';
   static const desejos = '/desejos';
   static const reviews = '/reviews';
+  static const denuncias = '/reviews/denuncias';
   static const perfil = '/perfil';
   static const casos = '/perfil/casos';
   static const amigos = '/perfil/amigos';
@@ -170,6 +172,10 @@ GoRouter criarRotas({
                       jogo: EstadoDoApp.ler(context)
                           .jogo(rota.uri.queryParameters['jogo']),
                     ),
+                  ),
+                  GoRoute(
+                    path: 'denuncias',
+                    builder: (_, _) => const TelaDenuncias(),
                   ),
                   _rotaDoAutor(),
                 ],

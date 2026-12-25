@@ -16,12 +16,13 @@ import 'icone.dart';
 import 'imagem.dart';
 
 /// Uma review, da própria pessoa ou de outra. Tocar em quem escreveu abre o
-/// perfil.
+/// perfil. Com [soLeitura], o cartão não abre nem muda nada.
 class CartaoDaReview extends StatelessWidget {
-  CartaoDaReview(this.review)
+  CartaoDaReview(this.review, {this.soLeitura = false})
     : super(key: ValueKey((review.idDoAutor, review.jogo)));
 
   final Review review;
+  final bool soLeitura;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +45,7 @@ class CartaoDaReview extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Autor(review, corSuave: suave),
+                    _Autor(review, corSuave: suave, abre: !soLeitura),
                     const SizedBox(height: 9),
                     Text(review.jogo, style: Textos.nomeDoJogo),
                     const SizedBox(height: 3),
@@ -89,6 +90,22 @@ class CartaoDaReview extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _TextoDaReview(review),
+          if (review.minha && EstadoDoApp.of(context).foraDoAr(review.jogo))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Icone(Icones.cadeado, tamanho: 18, cor: Cores.dourado),
+                  Expanded(
+                    child: Text(
+                      'Fora do ar depois de uma denúncia. Só você a vê.',
+                      style: Textos.pequeno.copyWith(color: Cores.dourado),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Row(
             children: [
               Expanded(
@@ -100,7 +117,21 @@ class CartaoDaReview extends StatelessWidget {
                   ),
                 ),
               ),
-              if (review.minha) _Editar(review) else _Util(review),
+              if (soLeitura)
+                const SizedBox(height: alturaDeToque)
+              else if (review.minha)
+                _Editar(review)
+              else ...[
+                BotaoRedondo(
+                  icone: Icones.denunciar,
+                  descricao: 'Denunciar a review de ${review.autor}',
+                  corDoIcone: suave,
+                  tamanhoDoIcone: 18,
+                  aoTocar: () => _denunciar(context, review),
+                ),
+                const SizedBox(width: 6),
+                _Util(review),
+              ],
             ],
           ),
         ],
@@ -109,11 +140,76 @@ class CartaoDaReview extends StatelessWidget {
   }
 }
 
+Future<void> _denunciar(BuildContext context, Review review) async {
+  final motivo = await showModalBottomSheet<MotivoDaDenuncia>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Cores.cartao,
+    builder: (_) => _EscolhaDoMotivo(review.autor),
+  );
+  if (motivo == null || !context.mounted) return;
+  final estado = EstadoDoApp.ler(context);
+  if (!await tentar(context, () => estado.denunciar(review, motivo))) return;
+  if (!context.mounted) return;
+  avisar(context, 'Denúncia enviada. Essa review não aparece mais para você.');
+}
+
+class _EscolhaDoMotivo extends StatelessWidget {
+  const _EscolhaDoMotivo(this.autor);
+
+  final String autor;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    shrinkWrap: true,
+    padding: EdgeInsets.only(
+      top: 20,
+      bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
+    ),
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(margemDaTela, 0, margemDaTela, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            Text('Por que denunciar?', style: Textos.secao),
+            Text(
+              'A review some para você, e quem criou o app decide se ela sai do '
+              'ar para todo mundo. $autor não fica sabendo que foi você.',
+              style: Textos.corpo.copyWith(color: Cores.textoSuave),
+            ),
+          ],
+        ),
+      ),
+      for (final motivo in MotivoDaDenuncia.values)
+        Semantics(
+          button: true,
+          child: InkWell(
+            onTap: () => Navigator.pop(context, motivo),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: margemDaTela,
+                vertical: 13,
+              ),
+              child: Text(motivo.nome, style: Textos.nomeDoJogo),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 class _Autor extends StatelessWidget {
-  const _Autor(this.review, {required this.corSuave});
+  const _Autor(this.review, {required this.corSuave, required this.abre});
 
   final Review review;
   final Color corSuave;
+
+  /// Tocar leva ao perfil.
+  final bool abre;
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +276,7 @@ class _Autor extends StatelessWidget {
       ],
     );
     final id = review.idDoAutor;
-    if (id == null) return conteudo;
+    if (id == null || !abre) return conteudo;
     return Semantics(
       button: true,
       hint: 'Abrir o perfil',

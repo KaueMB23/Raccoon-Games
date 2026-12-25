@@ -13,6 +13,9 @@ adicionados à mão, para nada se perder ao trocar de celular. Todo mundo vê no
 foto, nível, conquistas, casos encerrados e reviews dos outros. A lista de jogos só
 aparece para amigos ou se a pessoa deixar o perfil público.
 
+Qualquer pessoa pode denunciar uma review, que some para ela na hora. Quem criou o app
+vê as denúncias na aba Reviews e decide se a review sai do ar para todo mundo.
+
 O app avisa no celular quando você ganha uma conquista, sobe de nível ou quando um
 jogo da sua lista de desejos entra em promoção. Cada aviso liga e desliga no Perfil.
 
