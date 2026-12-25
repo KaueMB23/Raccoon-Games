@@ -14,9 +14,12 @@ vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adiciona
 ## Baixar
 
 [Baixar o APK mais novo](https://github.com/KaueMB23/Raccoon-Games/raw/main/apk/raccoon-games.apk)
-(versão 0.3.2, Android 7 ou mais novo). O link é sempre o mesmo, e cada versão
-instala por cima da anterior. Como o app ainda não está na Play Store, o Android
-pede permissão para instalar.
+(Android 7 ou mais novo). O link é sempre o mesmo, e cada versão instala por cima
+da anterior. Como o app ainda não está na Play Store, o Android pede permissão
+para instalar.
+
+Da versão 0.4.0 em diante, o próprio app avisa quando há atualização, baixa e abre
+a instalação.
 
 ## Rodar
 
@@ -38,6 +41,26 @@ flutter build apk --release --dart-define=SERVIDOR=https://endereco-do-servidor
 
 O APK sai assinado com uma chave de teste. Antes de publicar na Play Store é
 preciso criar a chave definitiva, que não pode entrar neste repositório.
+
+## Publicar uma versão
+
+1. Suba a versão no `pubspec.yaml`. O número depois do `+` tem que crescer: é ele
+   que diz ao app qual versão é mais nova.
+2. Rode `SERVIDOR=https://endereco-do-servidor ferramentas/publicar_apk.sh`. Ele
+   gera `apk/raccoon-games.apk` e `apk/versao.json` e para se a chave de
+   assinatura não for a mesma da versão publicada.
+3. Leve os dois arquivos para a `main` no mesmo pull request. Os aplicativos
+   instalados avisam da versão nova na próxima vez que forem abertos.
+
+O GitHub guarda cópias desses arquivos por até 5 minutos. Se logo depois de
+publicar o app disser que a versão ainda está sendo publicada, é isso.
+
+A pasta `apk/` e os campos de `versao.json` não podem mudar de nome, senão os
+aplicativos já instalados param de receber o aviso.
+
+**Antes da Play Store:** ela proíbe aplicativos que se atualizam por fora. Tire a
+permissão `REQUEST_INSTALL_PACKAGES` do `AndroidManifest.xml` e a faixa de
+`lib/componentes/aviso_de_atualizacao.dart`.
 
 ## Onde fica cada coisa
 

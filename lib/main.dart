@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'dados/atualizacao.dart';
 import 'dados/estado.dart';
 import 'dados/exemplo.dart';
 import 'dados/steam.dart';
@@ -19,13 +24,21 @@ Future<void> main() async {
         ? const RepositorioExemplo()
         : RepositorioSteam(Uri.parse(_servidor), abrirPagina: _abrirPagina),
   );
-  final (jaEntrou, _) = await (
+  final (jaEntrou, app, temporarios, _) = await (
     preferencias.getBool('ja_entrou'),
+    PackageInfo.fromPlatform(),
+    getTemporaryDirectory(),
     estado.abrir(),
   ).wait;
   runApp(
     RaccoonGames(
       estado: estado,
+      atualizador: Atualizador(
+        versao: app.version,
+        numero: int.parse(app.buildNumber),
+        // A mesma pasta de android/app/src/main/res/xml/atualizacao.xml.
+        pasta: Directory('${temporarios.path}/atualizacao'),
+      ),
       jaEntrou: jaEntrou ?? false,
       aoEntrarOuSair: (entrou) => preferencias.setBool('ja_entrou', entrou),
     ),

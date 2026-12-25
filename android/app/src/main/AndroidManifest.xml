@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Para o app instalar a própria atualização. A Play Store não aceita isso:
+         tirar antes de publicar lá. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Sem cópia de segurança: a sessão da Steam só abre no celular em que foi
          guardada. -->
     <application
@@ -43,6 +46,16 @@
                 <data android:scheme="com.raccoongames.app"/>
             </intent-filter>
         </activity>
+        <!-- Deixa o instalador do Android ler a versão nova que o app baixou. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.atualizacao"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/atualizacao"/>
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
