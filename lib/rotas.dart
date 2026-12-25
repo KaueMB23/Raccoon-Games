@@ -20,6 +20,7 @@ import 'telas/moldura_das_abas.dart';
 import 'telas/perfil.dart';
 import 'telas/pessoa.dart';
 import 'telas/reviews.dart';
+import 'telas/reviews_do_jogo.dart';
 
 abstract final class Rotas {
   static const boasVindas = '/boas-vindas';
@@ -50,6 +51,15 @@ abstract final class Rotas {
   /// A página do jogo aberta pelos casos encerrados, para o voltar levar à
   /// lista deles.
   static String caso(String id) => '$casos/jogo/$id';
+
+  /// As reviews do jogo aberto em [pagina]. Ficam por cima dela, para o voltar
+  /// retornar ao jogo.
+  static String reviewsDoJogo(BuildContext pagina) =>
+      '${GoRouterState.of(pagina).matchedLocation}/reviews';
+
+  /// O perfil de quem escreveu uma das reviews de [pagina], por cima dela.
+  static String autor(BuildContext pagina, String id) =>
+      '${GoRouterState.of(pagina).matchedLocation}/pessoa/$id';
 
   /// Sem [plataforma], a pessoa escolhe na própria tela.
   static String adicionar([Plataforma? plataforma]) => Uri(
@@ -161,6 +171,7 @@ GoRouter criarRotas({
                           .jogo(rota.uri.queryParameters['jogo']),
                     ),
                   ),
+                  _rotaDoAutor(),
                 ],
               ),
             ],
@@ -209,4 +220,16 @@ GoRoute _rotaDoJogo({required String seNaoExistir}) => GoRoute(
     return EstadoDoApp.ler(context).jogo(id) == null ? seNaoExistir : null;
   },
   builder: (_, rota) => TelaDetalheDoJogo(id: rota.pathParameters['id']!),
+  routes: [
+    GoRoute(
+      path: 'reviews',
+      builder: (_, rota) => TelaReviewsDoJogo(id: rota.pathParameters['id']!),
+      routes: [_rotaDoAutor()],
+    ),
+  ],
+);
+
+GoRoute _rotaDoAutor() => GoRoute(
+  path: 'pessoa/:pessoa',
+  builder: (_, rota) => TelaPessoa(id: rota.pathParameters['pessoa']!),
 );

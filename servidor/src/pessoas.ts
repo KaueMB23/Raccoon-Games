@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { reviewsDaCopia, type ReviewDaCopia } from './guardado.ts';
 import type { Ambiente } from './index.ts';
 import { agora, VALIDADE_DA_SESSAO, type Sessao } from './login.ts';
 
@@ -7,6 +8,9 @@ const RESULTADOS = 20;
 
 /** Quantos pedidos de amizade sem resposta cada um pode ter, contra spam. */
 const PEDIDOS_SEM_RESPOSTA = 50;
+
+/** Quantas reviews vêm de cada vez. */
+const REVIEWS_POR_VEZ = 30;
 
 /** Como a outra pessoa está para quem pergunta. */
 export type Relacao = 'nenhuma' | 'enviado' | 'recebido' | 'amigos';
@@ -29,8 +33,29 @@ export interface Pessoa extends Resumo {
   mostraJogos: boolean;
 }
 
+/** O que a Steam confirmou de um jogo quando a review foi escrita. */
+interface ConferidoNaSteam {
+  capa: string | null;
+  minutos: number | null;
+  /** Nulas se o jogo não tem conquistas ou a Steam não deixou ver. */
+  ganhas: number | null;
+  total: number | null;
+}
+
+export type ReviewConferida = ReviewDaCopia & ConferidoNaSteam;
+
+export interface Review extends Omit<ReviewDaCopia, 'origem'>, ConferidoNaSteam {
+  id: string;
+  /** Nome, foto e pontos de agora, e não de quando a review foi escrita. */
+  autor: Pick<Pessoa, 'id' | 'nome' | 'foto' | 'pontos'>;
+  /** Quando foi ao ar pela primeira vez, em milissegundos. */
+  escrita: number;
+  uteis: number;
+  acheiUtil: boolean;
+}
+
 /**
- * Quem usa o app, as amizades e a cópia do que cada um fez nele.
+ * Quem usa o app, as amizades, as reviews e a cópia do que cada um fez nele.
  *
  * Existe um só para o app inteiro. O banco SQLite dele nasce junto com o
  * servidor, sem nada para criar no painel da Cloudflare. Cada método roda de uma
@@ -63,6 +88,32 @@ export class Pessoas extends DurableObject<Ambiente> {
     this.#sql(`CREATE TABLE IF NOT EXISTS guardados (
       pessoa TEXT PRIMARY KEY REFERENCES pessoas (id),
       dados TEXT NOT NULL
+    )`);
+    // As reviews como todo mundo vê. A cópia, acima, é só de quem escreveu.
+    this.#sql(`CREATE TABLE IF NOT EXISTS reviews (
+      id TEXT PRIMARY KEY,
+      pessoa TEXT NOT NULL REFERENCES pessoas (id),
+      jogo TEXT NOT NULL,
+      jogo_de_busca TEXT NOT NULL,
+      plataforma TEXT NOT NULL,
+      nota INTEGER NOT NULL,
+      texto TEXT NOT NULL,
+      spoiler INTEGER NOT NULL,
+      destaque INTEGER NOT NULL,
+      capa TEXT,
+      minutos INTEGER,
+      ganhas INTEGER,
+      total INTEGER,
+      origem TEXT NOT NULL,
+      escrita INTEGER NOT NULL,
+      UNIQUE (pessoa, jogo_de_busca)
+    )`);
+    this.#sql('CREATE INDEX IF NOT EXISTS reviews_do_jogo ON reviews (jogo_de_busca)');
+    this.#sql('CREATE INDEX IF NOT EXISTS reviews_em_ordem ON reviews (destaque, escrita)');
+    this.#sql(`CREATE TABLE IF NOT EXISTS uteis (
+      review TEXT NOT NULL REFERENCES reviews (id),
+      quem TEXT NOT NULL REFERENCES pessoas (id),
+      PRIMARY KEY (review, quem)
     )`);
     // `bloqueada` é o id da pessoa ou, se ela apagou a conta, a marca dela.
     this.#sql(`CREATE TABLE IF NOT EXISTS bloqueios (
@@ -107,6 +158,9 @@ export class Pessoas extends DurableObject<Ambiente> {
       this.#sql('UPDATE bloqueios SET bloqueada = ? WHERE bloqueada = ?', marca, eu.id);
       this.#sql('DELETE FROM bloqueios WHERE quem = ?', eu.id);
       this.#sql('DELETE FROM amizades WHERE quem_pediu = ?1 OR quem_recebeu = ?1', eu.id);
+      this.#sql('DELETE FROM uteis WHERE quem = ?', eu.id);
+      this.#sql('DELETE FROM uteis WHERE review IN (SELECT id FROM reviews WHERE pessoa = ?)', eu.id);
+      this.#sql('DELETE FROM reviews WHERE pessoa = ?', eu.id);
       this.#sql('DELETE FROM guardados WHERE pessoa = ?', eu.id);
       this.#sql('DELETE FROM pessoas WHERE id = ?', eu.id);
     }
@@ -207,7 +261,7 @@ export class Pessoas extends DurableObject<Ambiente> {
     const [{ steam }] = this.#sql<{ steam: string }>('SELECT steam FROM pessoas WHERE id = ?', id) as [
       { steam: string },
     ];
-    return { steam, guardado: this.guardado(steam) };
+    return { steam, guardado: this.#copia(id) };
   }
 
   /** Pede amizade ou, se a outra pessoa já tinha pedido, aceita. */
@@ -271,21 +325,173 @@ export class Pessoas extends DurableObject<Ambiente> {
     return true;
   }
 
-  /** O que a pessoa fez no app, no formato que o app mandou. */
-  guardado(conta: string): string | null {
-    const [linha] = this.#sql<{ dados: string }>(
-      'SELECT dados FROM guardados WHERE pessoa = ?',
-      this.#quem(conta)?.id ?? '',
+  /**
+   * O que a pessoa fez no app, no formato que o app mandou, e se as reviews de lá
+   * já estão iguais para todo mundo.
+   */
+  guardado(conta: string): { dados: string | null; publicado: boolean } {
+    const id = this.#quem(conta)?.id ?? '';
+    const { mudaram, sobraram } = this.#porPublicar(id);
+    return { dados: this.#copia(id), publicado: mudaram.length === 0 && sobraram.length === 0 };
+  }
+
+  /**
+   * Troca a cópia inteira. Com `publicar`, tira do ar as reviews que a pessoa
+   * apagou e devolve as que mudaram, para conferir na Steam e mandar para
+   * [porNoAr]. Nulo se a pessoa ainda não foi salva.
+   */
+  guardar(conta: string, dados: string, publicar: boolean): ReviewDaCopia[] | null {
+    const eu = this.#quem(conta);
+    if (!eu) return null;
+    this.#sql('INSERT OR REPLACE INTO guardados (pessoa, dados) VALUES (?, ?)', eu.id, dados);
+    if (!publicar) return [];
+    const { mudaram, sobraram } = this.#porPublicar(eu.id);
+    for (const review of sobraram) this.#tirarReview(review);
+    return mudaram;
+  }
+
+  /** Põe as reviews no ar. Quem edita uma não perde o lugar dela nem os úteis. */
+  porNoAr(conta: string, reviews: ReviewConferida[]): void {
+    const eu = this.#quem(conta);
+    if (!eu) return;
+    // Ler a Steam demora, e a pessoa pode ter mudado a review nesse meio-tempo.
+    const esperadas = new Set(this.#porPublicar(eu.id).mudaram.map((r) => r.origem));
+    // Do fim para o começo: o app manda as mais novas primeiro.
+    for (const r of reviews.filter((r) => esperadas.has(r.origem)).toReversed()) {
+      this.#sql(
+        `INSERT INTO reviews (id, pessoa, jogo, jogo_de_busca, plataforma, nota, texto, spoiler,
+          destaque, capa, minutos, ganhas, total, origem, escrita)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (pessoa, jogo_de_busca) DO UPDATE SET
+          jogo = excluded.jogo,
+          plataforma = excluded.plataforma,
+          nota = excluded.nota,
+          texto = excluded.texto,
+          spoiler = excluded.spoiler,
+          destaque = excluded.destaque,
+          capa = excluded.capa,
+          minutos = excluded.minutos,
+          ganhas = excluded.ganhas,
+          total = excluded.total,
+          origem = excluded.origem`,
+        crypto.randomUUID(),
+        eu.id,
+        r.jogo,
+        paraBusca(r.jogo),
+        r.plataforma,
+        r.nota,
+        r.texto,
+        r.spoiler ? 1 : 0,
+        r.destaque ? 1 : 0,
+        r.capa,
+        r.minutos,
+        r.ganhas,
+        r.total,
+        r.origem,
+        Date.now(),
+      );
+    }
+  }
+
+  /**
+   * As reviews dos outros, com as destacadas primeiro e depois as mais novas. As
+   * de quem pergunta não vêm, porque já estão no celular dela.
+   *
+   * Com `jogo`, só as dele, mais a média e quantas são, contando a de quem
+   * pergunta.
+   */
+  reviews(
+    conta: string,
+    { jogo, pular }: { jogo: string | null; pular: number },
+  ): { reviews: Review[]; temMais: boolean; media: number | null; quantas: number | null } {
+    const eu = this.#quem(conta)?.id ?? '';
+    const daqui = `FROM reviews r JOIN pessoas p ON p.id = r.pessoa
+      WHERE ${SEM_BLOQUEIO} ${jogo === null ? '' : 'AND r.jogo_de_busca = ?2'}`;
+    const doJogo = paraBusca(jogo ?? '');
+    const linhas = this.#sql<LinhaDeReview>(
+      `SELECT r.id, r.jogo, r.plataforma, r.nota, r.texto, r.spoiler, r.destaque, r.capa,
+        r.minutos, r.ganhas, r.total, r.escrita, p.id AS autor, p.nome, p.foto, p.pontos,
+        (SELECT count(*) FROM uteis WHERE review = r.id) AS uteis,
+        EXISTS (SELECT 1 FROM uteis WHERE review = r.id AND quem = ?1) AS acheiUtil
+      ${daqui} AND p.id <> ?1
+      ORDER BY r.destaque DESC, r.escrita DESC, r.rowid DESC
+      LIMIT ${REVIEWS_POR_VEZ + 1} OFFSET ?3`,
+      eu,
+      doJogo,
+      pular,
     );
+    const [soma] =
+      jogo === null
+        ? []
+        : this.#sql<{ media: number | null; quantas: number }>(
+            `SELECT avg(r.nota) AS media, count(*) AS quantas ${daqui}`,
+            eu,
+            doJogo,
+          );
+    return {
+      reviews: linhas
+        .slice(0, REVIEWS_POR_VEZ)
+        .map(({ autor, nome, foto, pontos, spoiler, destaque, acheiUtil, ...review }) => ({
+          ...review,
+          spoiler: spoiler === 1,
+          destaque: destaque === 1,
+          acheiUtil: acheiUtil === 1,
+          autor: { id: autor, nome, foto, pontos },
+        })),
+      temMais: linhas.length > REVIEWS_POR_VEZ,
+      media: soma?.media ?? null,
+      quantas: soma?.quantas ?? null,
+    };
+  }
+
+  /** Falso se a review não existe, é de quem pede ou um dos dois bloqueou o outro. */
+  acharUtil(conta: string, review: string, util: boolean): boolean {
+    const eu = this.#quem(conta);
+    if (!eu) return false;
+    const existe = this.#sql(
+      `SELECT 1 FROM reviews r JOIN pessoas p ON p.id = r.pessoa
+      WHERE r.id = ?2 AND p.id <> ?1 AND ${SEM_BLOQUEIO}`,
+      eu.id,
+      review,
+    );
+    if (existe.length === 0) return false;
+    this.#sql(
+      util
+        ? 'INSERT OR IGNORE INTO uteis (review, quem) VALUES (?, ?)'
+        : 'DELETE FROM uteis WHERE review = ? AND quem = ?',
+      review,
+      eu.id,
+    );
+    return true;
+  }
+
+  #copia(id: string): string | null {
+    const [linha] = this.#sql<{ dados: string }>('SELECT dados FROM guardados WHERE pessoa = ?', id);
     return linha?.dados ?? null;
   }
 
-  /** Troca a cópia inteira. Falso se a pessoa ainda não foi salva. */
-  guardar(conta: string, dados: string): boolean {
-    const eu = this.#quem(conta);
-    if (!eu) return false;
-    this.#sql('INSERT OR REPLACE INTO guardados (pessoa, dados) VALUES (?, ?)', eu.id, dados);
-    return true;
+  /**
+   * A diferença entre a cópia da pessoa e o que todo mundo vê: as reviews novas ou
+   * mudadas e os ids das que ela apagou.
+   */
+  #porPublicar(id: string): { mudaram: ReviewDaCopia[]; sobraram: string[] } {
+    const daCopia = new Map(reviewsDaCopia(this.#copia(id)).map((r) => [paraBusca(r.jogo), r]));
+    const noAr = this.#sql<{ id: string; jogo_de_busca: string; origem: string }>(
+      'SELECT id, jogo_de_busca, origem FROM reviews WHERE pessoa = ?',
+      id,
+    );
+    const iguais = new Set(
+      noAr.filter((r) => daCopia.get(r.jogo_de_busca)?.origem === r.origem).map((r) => r.jogo_de_busca),
+    );
+    return {
+      mudaram: [...daCopia].filter(([jogo]) => !iguais.has(jogo)).map(([, review]) => review),
+      sobraram: noAr.filter((r) => !daCopia.has(r.jogo_de_busca)).map((r) => r.id),
+    };
+  }
+
+  #tirarReview(id: string): void {
+    this.#sql('DELETE FROM uteis WHERE review = ?', id);
+    this.#sql('DELETE FROM reviews WHERE id = ?', id);
   }
 
   /** Lê pessoas como `?1` as vê. Em `de`, as tabelas são `p` e `a`. */
@@ -316,6 +522,14 @@ export class Pessoas extends DurableObject<Ambiente> {
     return this.ctx.storage.sql.exec(comando, ...valores).toArray() as T[];
   }
 }
+
+type LinhaDeReview = Omit<Review, 'autor' | 'spoiler' | 'destaque' | 'acheiUtil'> &
+  Pick<Pessoa, 'nome' | 'foto' | 'pontos'> & {
+    autor: string;
+    spoiler: number;
+    destaque: number;
+    acheiUtil: number;
+  };
 
 const COM_AMIZADE = `LEFT JOIN amizades a
   ON (a.quem_pediu = ?1 AND a.quem_recebeu = p.id)

@@ -19,6 +19,9 @@ String casosEncerrados(int quantos) => switch (quantos) {
   _ => '${milhar(quantos)} casos encerrados',
 };
 
+String quantasReviews(int quantas) =>
+    quantas == 1 ? '1 review' : '${milhar(quantas)} reviews';
+
 /// 2h05 da manhã vira "02:05".
 String horario(DateTime hora) =>
     '${'${hora.hour}'.padLeft(2, '0')}:${'${hora.minute}'.padLeft(2, '0')}';

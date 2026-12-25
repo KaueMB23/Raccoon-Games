@@ -1,7 +1,7 @@
 name: raccoon_games
 description: "Raccoon Games: suas contas de jogos em um nível só"
 publish_to: 'none'
-version: 0.4.4+10
+version: 0.5.0+11
 
 environment:
   sdk: ^3.14.4

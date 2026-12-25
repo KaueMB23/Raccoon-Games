@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/cores.dart';
@@ -15,6 +16,7 @@ class Campo extends StatelessWidget {
     this.foco = false,
     this.icone,
     this.linhas = 1,
+    this.limite,
     this.acao,
   });
 
@@ -31,6 +33,9 @@ class Campo extends StatelessWidget {
 
   /// Altura mínima em linhas. Acima de uma, o campo cresce com o texto.
   final int linhas;
+
+  /// Quantas letras cabem.
+  final int? limite;
   final TextInputAction? acao;
 
   @override
@@ -47,6 +52,9 @@ class Campo extends StatelessWidget {
       minLines: linhas,
       maxLines: linhas == 1 ? 1 : linhas * 2,
       textInputAction: acao,
+      inputFormatters: [
+        if (limite != null) LengthLimitingTextInputFormatter(limite),
+      ],
       textCapitalization: TextCapitalization.sentences,
       style: Textos.corpo,
       decoration: InputDecoration(

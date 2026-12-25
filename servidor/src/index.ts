@@ -6,12 +6,14 @@ import {
   pedidoInvalido,
   pedidosDemais,
   pessoaNaoEncontrada,
+  reviewNaoEncontrada,
   semLogin,
   semPerfil,
 } from './erros.ts';
 import { jogosAMao } from './guardado.ts';
 import { abrirSessao, enderecoDeEntrada, sessaoDe, voltarParaOApp, type Sessao } from './login.ts';
 import { paraBusca, type Pessoas } from './pessoas.ts';
+import { publicar } from './reviews.ts';
 import { Steam } from './steam.ts';
 
 export { Pessoas } from './pessoas.ts';
@@ -27,6 +29,8 @@ const LETRAS_DA_BUSCA = 2;
 export interface Ambiente {
   CHAVE_STEAM: string;
   SEGREDO_DA_SESSAO: string;
+  /** Número da conta Steam de quem criou o app. Sem ele, ninguém destaca review. */
+  CONTA_DO_CRIADOR?: string;
   LIMITE: RateLimit;
   PESSOAS: DurableObjectNamespace<Pessoas>;
 }
@@ -71,6 +75,7 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
     await responderA({
       sessao,
       conta: sessao.conta,
+      criador: sessao.conta === ambiente.CONTA_DO_CRIADOR?.trim(),
       id,
       busca: url.searchParams,
       corpo: (limite) => lerCorpo(pedido, limite),
@@ -83,7 +88,9 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
 interface PedidoDaConta {
   sessao: Sessao;
   conta: string;
-  /** O jogo ou a pessoa do endereço. Vazio nos que não têm. */
+  /** É a conta de quem criou o app. */
+  criador: boolean;
+  /** O jogo, a pessoa ou a review do endereço. Vazio nos que não têm. */
   id: string;
   busca: URLSearchParams;
   corpo: (limite?: number) => Promise<Record<string, unknown> | null>;
@@ -93,7 +100,7 @@ interface PedidoDaConta {
 
 /** Os endereços que só atendem quem entrou, cada um com os dados da conta dele. */
 const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
-  'GET /biblioteca': async ({ sessao, conta, busca, steam, pessoas }) => {
+  'GET /biblioteca': async ({ sessao, conta, criador, busca, steam, pessoas }) => {
     const biblioteca = await lerBiblioteca(steam, conta);
     // Versões até a 0.4.1 não avisam que o perfil aparece para os outros, então
     // só é salvo o de quem pede.
@@ -103,7 +110,7 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
         .salvar(sessao, resumoDe(biblioteca))
         .catch((erro: unknown) => console.error('salvar perfil', erro));
     }
-    return biblioteca;
+    return { ...biblioteca, perfil: { ...biblioteca.perfil, criador } };
   },
   'GET /desejos': ({ conta, steam }) => lerDesejos(steam, conta),
   'GET /jogos/{id}': ({ conta, id, steam }) => {
@@ -158,13 +165,29 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     return {};
   },
 
-  'GET /guardado': async ({ conta, pessoas }) => ({
-    dados: JSON.parse((await pessoas.guardado(conta)) ?? 'null'),
-  }),
-  'PUT /guardado': async ({ conta, corpo, pessoas }) => {
+  'GET /reviews': ({ conta, busca, pessoas }) => {
+    const pular = Number(busca.get('pular') ?? 0);
+    if (!Number.isSafeInteger(pular) || pular < 0) throw pedidoInvalido('Página inválida.');
+    return pessoas.reviews(conta, { jogo: busca.get('jogo'), pular });
+  },
+  'PUT /reviews/{id}/util': async ({ conta, id, pessoas }) =>
+    (await pessoas.acharUtil(conta, id, true)) ? {} : falhar(reviewNaoEncontrada),
+  'DELETE /reviews/{id}/util': async ({ conta, id, pessoas }) =>
+    (await pessoas.acharUtil(conta, id, false)) ? {} : falhar(reviewNaoEncontrada),
+
+  'GET /guardado': async ({ conta, pessoas }) => {
+    const { dados, publicado } = await pessoas.guardado(conta);
+    return { dados: JSON.parse(dados ?? 'null'), publicado };
+  },
+  'PUT /guardado': async ({ conta, criador, busca, corpo, steam, pessoas }) => {
     const dados = await corpo(LIMITE_DA_COPIA);
     if (!dados) throw pedidoInvalido('Não deu para ler o que o app mandou.');
-    return (await pessoas.guardar(conta, JSON.stringify(dados))) ? {} : falhar(semPerfil);
+    // Versões até a 0.4.4 dizem que ninguém mais vê as reviews, então só são
+    // publicadas as de quem pede.
+    const paraPublicar = busca.has('reviews');
+    const mudaram =
+      (await pessoas.guardar(conta, JSON.stringify(dados), paraPublicar)) ?? falhar(semPerfil);
+    return { publicado: paraPublicar && (await publicar(mudaram, { conta, criador, steam, pessoas })) };
   },
 };
 

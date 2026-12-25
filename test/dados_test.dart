@@ -119,7 +119,7 @@ void main() {
   test('publicar de novo o mesmo jogo troca a review antiga', () async {
     final estado = EstadoDoApp(RepositorioExemplo());
     await estado.atualizar();
-    final antes = estado.reviews.length;
+    final antes = estado.reviews().length;
     final beco = estado.jogos.first;
     Review nova(Jogo jogo) => Review(
       autor: 'Raccoon',
@@ -134,11 +134,11 @@ void main() {
     );
 
     estado.publicarReview(nova(beco));
-    expect(estado.reviews, hasLength(antes));
+    expect(estado.reviews(), hasLength(antes));
     expect(estado.minhaReviewDe(beco)!.nota, 2);
 
     estado.publicarReview(nova(estado.jogos[1]));
-    expect(estado.reviews, hasLength(antes + 1));
+    expect(estado.reviews(), hasLength(antes + 1));
   });
 
   test('formatos brasileiros', () {
