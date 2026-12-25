@@ -71,6 +71,9 @@ class Progresso {
   /// Nem todo jogo tem conquistas.
   bool get semConquistas => total == 0;
 
+  /// Ganhou todas as conquistas do jogo.
+  bool get completo => !semConquistas && ganhas >= total;
+
   /// Quanto as conquistas valem juntas, sem contar o limite por jogo.
   int get pontos => conquistas.fold(0, (soma, c) => soma + c.raridade.pontos);
 

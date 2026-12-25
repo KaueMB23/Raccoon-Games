@@ -192,6 +192,32 @@ void main() {
     expect(find.textContaining('já deu o máximo de 3.000'), findsOneWidget);
   });
 
+  testWidgets('o perfil conta os jogos com todas as conquistas', (
+    tester,
+  ) async {
+    final servidor = ServidorFalso();
+    final estado = await abrirApp(tester, repositorio: servidor.repositorio);
+    await abrirAba(tester, 'Perfil');
+    expect(find.text('Nenhum caso encerrado'), findsOneWidget);
+
+    final [gato, paisagem, fila] = servidor.conta['jogos'] as List;
+    (gato as Map)['total'] = 4;
+    await estado.atualizar();
+    await tester.pumpAndSettle();
+    // Jogo sem conquistas não entra na conta.
+    expect((paisagem as Map)['total'], 0);
+    expect(find.text('1 caso encerrado'), findsOneWidget);
+
+    (fila as Map)
+      ..['total'] = 1
+      ..['conquistas'] = [
+        {'nome': 'Senha 1', 'raridade': 'comum'},
+      ];
+    await estado.atualizar();
+    await tester.pumpAndSettle();
+    expect(find.text('2 casos encerrados'), findsOneWidget);
+  });
+
   testWidgets('sem caçada para sugerir, o bloco some', (tester) async {
     final servidor = ServidorFalso()..conta['cacadas'] = <Object>[];
     await abrirApp(tester, repositorio: servidor.repositorio);

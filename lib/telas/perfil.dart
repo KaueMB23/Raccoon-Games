@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/carimbo.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
 import '../componentes/imagem.dart';
@@ -35,6 +36,10 @@ class TelaPerfil extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (estado.temConta && !estado.esperando) ...[
+                _CasosEncerrados(estado.casosEncerrados),
+                const SizedBox(height: 24),
+              ],
               Text('Contas ligadas', style: Textos.secao),
               for (final plataforma in Plataforma.comLigacao) ...[
                 _LinhaDaConta(plataforma, estado.conta(plataforma)),
@@ -156,6 +161,51 @@ class _Topo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Quantos carimbos a pessoa juntou.
+class _CasosEncerrados extends StatelessWidget {
+  const _CasosEncerrados(this.quantos);
+
+  final int quantos;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Cartao(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      child: Row(
+        spacing: 16,
+        children: [
+          ExcludeSemantics(
+            child: Opacity(
+              opacity: quantos == 0 ? .4 : 1,
+              child: const CarimboCasoEncerrado(),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(switch (quantos) {
+                  0 => 'Nenhum caso encerrado',
+                  1 => '1 caso encerrado',
+                  _ => '${milhar(quantos)} casos encerrados',
+                }, style: Textos.nomeDoJogo),
+                Text(
+                  quantos == 0
+                      ? 'Faça todas as conquistas de um jogo para ganhar o '
+                            'carimbo'
+                      : 'Jogos com todas as conquistas',
+                  style: Textos.pequeno,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _LinhaDaConta extends StatelessWidget {
