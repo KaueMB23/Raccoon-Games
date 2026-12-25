@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../dados/formatos.dart';
 import '../dados/modelos.dart';
+import '../dados/nivel.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 import 'blocos.dart';
@@ -84,6 +86,14 @@ class _PainelDePlataformasState extends State<PainelDePlataformas> {
           ),
           const SizedBox(height: 8),
           Barra(progresso.fracao, altura: 8),
+          if (progresso.pontos >= Nivel.limitePorJogo) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Este jogo já deu o máximo de ${milhar(Nivel.limitePorJogo)} '
+              'pontos. O resto é só pela glória.',
+              style: Textos.pequeno,
+            ),
+          ],
           ListaComMais(
             key: ValueKey(edicao.plataforma),
             quantos: progresso.conquistas.length,

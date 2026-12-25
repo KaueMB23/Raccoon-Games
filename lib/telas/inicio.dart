@@ -6,6 +6,7 @@ import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
 import '../componentes/ligar_steam.dart';
 import '../componentes/mascote.dart';
+import '../componentes/proxima_cacada.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
@@ -42,6 +43,7 @@ class TelaInicio extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
               ],
+              const ProximaCacada(),
               if (quase != null) ...[
                 Text('Quase completo', style: Textos.secao),
                 const SizedBox(height: 10),

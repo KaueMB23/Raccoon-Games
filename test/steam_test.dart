@@ -43,6 +43,10 @@ void main() {
     expect(biblioteca.perfil.conquistas, 4);
     expect(biblioteca.recentes.single.jogo, 'Gato Quântico');
 
+    final cacada = biblioteca.cacadas.single;
+    expect((cacada.jogo, cacada.pontos), ('10', 60));
+    expect(cacada.conquistas.single.comoGanhar, 'Olhe');
+
     final [gato, paisagem, fila] = biblioteca.jogos;
     expect(gato.horas, 2);
     // Não dá para saber se saiu em outras lojas.

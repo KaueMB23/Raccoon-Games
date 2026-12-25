@@ -1,5 +1,5 @@
 import { ErroDoApp, perfilPrivado } from './erros.ts';
-import { PONTOS, raridadeDe, type Raridade } from './raridade.ts';
+import { LIMITE_POR_JOGO, PONTOS, raridadeDe, somar, type Raridade } from './raridade.ts';
 import {
   imagem,
   linkDaLoja,
@@ -9,9 +9,10 @@ import {
   type Steam,
 } from './steam.ts';
 
-/** Em quantos dos últimos jogos abertos procurar conquistas recentes. */
+/** Em quantos dos últimos jogos abertos procurar conquistas recentes e caçadas. */
 const JOGOS_RECENTES = 5;
 const CONQUISTAS_RECENTES = 10;
+const CONQUISTAS_POR_CACADA = 3;
 
 export interface Conquista {
   nome: string;
@@ -24,10 +25,10 @@ export async function lerBiblioteca(steam: Steam, conta: string) {
   if (!perfil || !jogos) throw perfilPrivado();
 
   const comConquistas = jogos.filter((j) => j.has_community_visible_stats).map((j) => j.appid);
-  const [ganhas, loja, recentes] = await Promise.all([
+  const [ganhas, loja, abertos] = await Promise.all([
     steam.conquistasGanhas(conta, comConquistas),
     steam.itensDaLoja(jogos.map((j) => j.appid), { include_assets: true }),
-    ultimasGanhas(steam, conta, jogos),
+    ultimosAbertos(steam, conta, jogos),
   ]);
 
   const progresso = new Map(
@@ -45,18 +46,21 @@ export async function lerBiblioteca(steam: Steam, conta: string) {
 
   const conquistasPorRaridade = { ultraRara: 0, rara: 0, incomum: 0, comum: 0 };
   let pontos = 0;
+  let pontosAcimaDoLimite = 0;
   for (const { conquistas } of progresso.values()) {
-    for (const { raridade } of conquistas) {
-      conquistasPorRaridade[raridade]++;
-      pontos += PONTOS[raridade];
-    }
+    for (const { raridade } of conquistas) conquistasPorRaridade[raridade]++;
+    const doJogo = somar(conquistas);
+    pontos += Math.min(doJogo, LIMITE_POR_JOGO);
+    pontosAcimaDoLimite += Math.max(doJogo - LIMITE_POR_JOGO, 0);
   }
 
   return {
     perfil: { nome: perfil.personaname, foto: perfil.avatarfull },
     pontos,
+    pontosAcimaDoLimite,
     conquistasPorRaridade,
-    recentes,
+    recentes: ultimasGanhas(abertos),
+    cacadas: abertos.flatMap((jogo) => cacadaEm(jogo) ?? []),
     jogos: jogos
       .toSorted((a, b) => (b.rtime_last_played ?? 0) - (a.rtime_last_played ?? 0))
       .map((jogo) => {
@@ -73,21 +77,41 @@ export async function lerBiblioteca(steam: Steam, conta: string) {
   };
 }
 
-async function ultimasGanhas(steam: Steam, conta: string, jogos: JogoDaConta[]) {
+type JogoAberto = { id: number; nome: string } & Awaited<ReturnType<typeof conquistasDe>>;
+
+async function ultimosAbertos(steam: Steam, conta: string, jogos: JogoDaConta[]): Promise<JogoAberto[]> {
   const abertos = jogos
     .filter((j) => j.has_community_visible_stats && j.rtime_last_played)
     .sort((a, b) => b.rtime_last_played! - a.rtime_last_played!)
     .slice(0, JOGOS_RECENTES);
-  const porJogo = await Promise.all(
-    abertos.map(async (jogo) => {
-      const { ganhas } = await conquistasDe(steam, conta, jogo.appid);
-      return ganhas.map((c) => ({ ...c, jogo: jogo.name }));
-    }),
+  return Promise.all(
+    abertos.map(async ({ appid, name }) => ({
+      id: appid,
+      nome: name,
+      ...(await conquistasDe(steam, conta, appid)),
+    })),
   );
-  return porJogo
-    .flat()
+}
+
+const ultimasGanhas = (jogos: JogoAberto[]) =>
+  jogos
+    .flatMap(({ nome, ganhas }) => ganhas.map((c) => ({ ...c, jogo: nome })))
     .sort((a, b) => b.ganhaEm - a.ganhaEm)
     .slice(0, CONQUISTAS_RECENTES);
+
+/**
+ * As conquistas que mais compensam tentar agora em um jogo: valem muitos pontos
+ * e bastante gente já conseguiu. Ficam de fora as secretas, que a Steam não
+ * explica, e as que ninguém ganhou.
+ */
+function cacadaEm({ id, ganhas, faltam }: JogoAberto) {
+  const conquistas = faltam
+    .filter((c) => c.comoGanhar && c.porcento)
+    .sort((a, b) => PONTOS[b.raridade] * b.porcento! - PONTOS[a.raridade] * a.porcento!)
+    .slice(0, CONQUISTAS_POR_CACADA)
+    .map(({ nome, raridade, comoGanhar }) => ({ nome, raridade, comoGanhar }));
+  const pontos = Math.min(somar(conquistas), LIMITE_POR_JOGO - somar(ganhas));
+  return pontos > 0 ? { id, pontos, conquistas } : null;
 }
 
 async function conquistasDe(steam: Steam, conta: string, appid: number) {
@@ -105,7 +129,11 @@ async function conquistasDe(steam: Steam, conta: string, appid: number) {
     // A Steam deixa a descrição vazia nas conquistas secretas.
     faltam: todas
       .filter((c) => !c.achieved)
-      .map((c) => ({ ...ler(c), comoGanhar: c.description || null })),
+      .map((c) => ({
+        ...ler(c),
+        comoGanhar: c.description || null,
+        porcento: raridades.get(c.apiname) ?? null,
+      })),
   };
 }
 

@@ -48,7 +48,9 @@ class TelaMeuNivel extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           'Se repetir em outra plataforma, conta só uma vez. Jogos adicionados '
-          'à mão não dão pontos.',
+          'à mão não dão pontos. Cada jogo soma no máximo '
+          '${milhar(Nivel.limitePorJogo)}, para ninguém subir só com jogos de '
+          'conquista fácil.',
           style: Textos.pequeno.copyWith(fontSize: 15),
         ),
         const SizedBox(height: 10),
@@ -58,6 +60,10 @@ class TelaMeuNivel extends StatelessWidget {
             raridade,
             perfil.conquistasPorRaridade[raridade] ?? 0,
           ),
+        ],
+        if (perfil.pontosAcimaDoLimite > 0) ...[
+          const Divisoria(),
+          _AcimaDoLimite(perfil.pontosAcimaDoLimite),
         ],
         const Divisoria(),
         const SizedBox(height: 10),
@@ -178,6 +184,32 @@ class _LinhaDeRaridade extends StatelessWidget {
               ),
               Text('${milhar(quantas)} conquistas', style: Textos.pequeno),
             ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Fecha a conta: as linhas de raridade menos isto dão o total de pontos.
+class _AcimaDoLimite extends StatelessWidget {
+  const _AcimaDoLimite(this.pontos);
+
+  final int pontos;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Text('Passou do limite por jogo', style: Textos.corpoForte),
+          ),
+          Text(
+            '−${milhar(pontos)}',
+            style: Textos.corpo.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),

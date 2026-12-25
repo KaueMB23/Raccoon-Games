@@ -13,9 +13,14 @@ nada da pessoa. A senha dela nunca passa por aqui, só pela página da Steam.
 | `GET /steam/entrar?desafio=` | Abre a página de login da Steam |
 | `GET /steam/volta` | A Steam devolve a pessoa aqui, e ele reabre o app com um código |
 | `POST /steam/sessao` | Troca `{ codigo, segredo }` por `{ sessao }`, que vale 180 dias |
-| `GET /biblioteca` | Perfil, jogos, conquistas ganhas com raridade e pontos do nível |
+| `GET /biblioteca` | Perfil, jogos, conquistas ganhas com raridade, pontos do nível e as próximas caçadas |
 | `GET /desejos` | Lista de desejos com preço em reais (centavos) e link da loja |
 | `GET /jogos/{id}` | Descrição do jogo, conquistas ganhas e as que faltam |
+
+Cada jogo soma no máximo 3.000 pontos. O que passar disso fica fora de `pontos` e
+vem em `pontosAcimaDoLimite`. Em `cacadas`, para os últimos jogos abertos, vêm até
+três conquistas que mais compensam tentar: as que valem mais pontos entre as que
+bastante gente já ganhou.
 
 Os três últimos pedem o cabeçalho `Authorization: Bearer {sessao}` e só mostram a
 conta de quem entrou. Erros vêm como `{ erro, mensagem }`. Os que o app precisa

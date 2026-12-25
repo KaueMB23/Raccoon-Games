@@ -47,6 +47,8 @@ não pode vir dentro do aplicativo nem entrar neste repositório.
 - Ir do nível N ao N+1 custa 36 × N pontos até o nível 30. Depois, custa
   1.080 + 2 × (N − 30).
 - A mesma conquista em duas plataformas conta uma vez só.
+- Cada jogo soma no máximo 3.000 pontos, para ninguém subir só com jogos de
+  conquista fácil. Completar um jogo comum costuma dar menos que isso.
 - Jogos adicionados à mão não contam.
 
 ## Créditos

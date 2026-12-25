@@ -44,6 +44,7 @@ class EstadoDoApp extends ChangeNotifier {
   Perfil get perfil => _biblioteca.perfil;
   Nivel get nivel => _nivel;
   List<ConquistaRecente> get recentes => _biblioteca.recentes;
+  List<Cacada> get cacadas => _biblioteca.cacadas;
   List<Desejo> get desejos => _biblioteca.desejos;
 
   /// Existe uma conta ligada, mesmo que os dados dela ainda não tenham chegado.

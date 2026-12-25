@@ -71,6 +71,9 @@ class Progresso {
   /// Nem todo jogo tem conquistas.
   bool get semConquistas => total == 0;
 
+  /// Quanto as conquistas valem juntas, sem contar o limite por jogo.
+  int get pontos => conquistas.fold(0, (soma, c) => soma + c.raridade.pontos);
+
   double get fracao => semConquistas ? 0 : ganhas / total;
   int get porcento => (fracao * 100).round();
 
@@ -237,6 +240,24 @@ class ConquistaRecente {
   final Plataforma plataforma;
 }
 
+/// Sugestão de conquistas que compensa tentar agora em um jogo.
+@immutable
+class Cacada {
+  const Cacada({
+    required this.jogo,
+    required this.pontos,
+    required this.conquistas,
+  });
+
+  /// O id do jogo.
+  final String jogo;
+
+  /// O que elas somam no nível. Perto do limite por jogo, é menos que a soma
+  /// dos pontos de cada uma.
+  final int pontos;
+  final List<Conquista> conquistas;
+}
+
 @immutable
 class Oferta {
   const Oferta(this.plataforma, this.centavos, this.link, {this.centavosAntes});
@@ -288,6 +309,8 @@ class Review {
     required this.texto,
     this.capa,
     this.horas,
+    this.ganhas,
+    this.total,
     this.uteis = 0,
     this.minha = false,
     this.spoiler = false,
@@ -300,6 +323,14 @@ class Review {
   final String? capa;
   final Plataforma plataforma;
   final int? horas;
+
+  /// Conquistas do autor no jogo quando ele escreveu, para dar peso à opinião.
+  /// Quando existir servidor de reviews, é ele quem tem que preencher.
+  final int? ganhas;
+  final int? total;
+
+  /// O autor tinha todas as conquistas do jogo.
+  bool get casoEncerrado => ganhas != null && ganhas == total;
 
   /// De 1 a 5 patas.
   final int nota;
@@ -331,6 +362,7 @@ class Perfil {
     this.foto,
     this.criador = false,
     this.pontosPorPlataforma = const {},
+    this.pontosAcimaDoLimite = 0,
     this.conquistasPorRaridade = const {},
   });
 
@@ -344,6 +376,9 @@ class Perfil {
 
   /// Só entram plataformas com ligação.
   final Map<Plataforma, int> pontosPorPlataforma;
+
+  /// O que ficou de fora de [pontos] por passar do limite por jogo.
+  final int pontosAcimaDoLimite;
   final Map<Raridade, int> conquistasPorRaridade;
 
   int get pontos => pontosPorPlataforma.values.fold(0, (a, b) => a + b);
@@ -357,6 +392,7 @@ class Biblioteca {
     required this.perfil,
     this.jogos = const [],
     this.recentes = const [],
+    this.cacadas = const [],
     this.desejos = const [],
     this.reviews = const [],
     this.contas = const [],
@@ -368,6 +404,9 @@ class Biblioteca {
   final Perfil perfil;
   final List<Jogo> jogos;
   final List<ConquistaRecente> recentes;
+
+  /// Do jogo aberto há menos tempo para o mais antigo.
+  final List<Cacada> cacadas;
   final List<Desejo> desejos;
   final List<Review> reviews;
   final List<ContaLigada> contas;

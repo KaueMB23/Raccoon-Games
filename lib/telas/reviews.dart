@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/carimbo.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
 import '../componentes/imagem.dart';
@@ -136,12 +137,34 @@ class _CartaoDaReview extends StatelessWidget {
                             tempoDeJogo(horas),
                             style: Textos.pequeno.copyWith(color: suave),
                           ),
+                        if ((review.ganhas, review.total) case (
+                          final ganhas?,
+                          final total?,
+                        ))
+                          Text(
+                            '$ganhas de $total conquistas',
+                            style: Textos.pequeno.copyWith(
+                              color: review.casoEncerrado
+                                  ? Cores.dourado
+                                  : suave,
+                            ),
+                          ),
                       ],
                     ),
                   ],
                 ),
               ),
-              Capa(review.capa, nome: review.jogo, largura: 60, altura: 80),
+              Stack(
+                alignment: Alignment.topRight,
+                children: [
+                  Capa(review.capa, nome: review.jogo, largura: 60, altura: 80),
+                  if (review.casoEncerrado)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 60),
+                      child: CarimboCasoEncerrado(),
+                    ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 8),

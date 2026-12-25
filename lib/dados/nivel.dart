@@ -19,6 +19,10 @@ class Nivel {
     return Nivel._(numero, resto);
   }
 
+  /// O máximo que um jogo soma, para ninguém subir só com jogos de conquista
+  /// fácil. Quem aplica é o servidor, com o mesmo valor em raridade.ts.
+  static const limitePorJogo = 3000;
+
   static const passo = 36;
   static const virada = 30;
   static const passoDepois = 2;
