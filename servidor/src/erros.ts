@@ -31,6 +31,9 @@ export const naoEncontrado = () =>
 export const pessoaNaoEncontrada = () =>
   new ErroDoApp(404, 'pessoa_nao_encontrada', 'Essa pessoa não está mais no app.');
 
+export const reviewNaoEncontrada = () =>
+  new ErroDoApp(404, 'review_nao_encontrada', 'Essa review não está mais no app.');
+
 export const jogosEscondidos = () =>
   new ErroDoApp(403, 'jogos_escondidos', 'Essa pessoa não está mostrando os jogos dela.');
 

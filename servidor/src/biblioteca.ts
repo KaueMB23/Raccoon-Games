@@ -1,5 +1,5 @@
 import { ErroDoApp, perfilPrivado } from './erros.ts';
-import type { Resumo } from './pessoas.ts';
+import { paraBusca, type Resumo } from './pessoas.ts';
 import { LIMITE_POR_JOGO, PONTOS, raridadeDe, somar, type Raridade } from './raridade.ts';
 import {
   imagem,
@@ -59,6 +59,13 @@ export async function lerJogosDe(steam: Steam, conta: string) {
     ...jogo,
     ganhas: conquistas.length,
   }));
+}
+
+/** Os jogos da conta com estes nomes, já no formato de [paraBusca]. */
+export async function lerJogosChamados(steam: Steam, conta: string, nomes: Set<string>) {
+  const jogos = await steam.jogos(conta);
+  if (!jogos) throw perfilPrivado();
+  return lerProgresso(steam, conta, jogos.filter((jogo) => nomes.has(paraBusca(jogo.name))));
 }
 
 /** Junta a capa e as conquistas ganhas, do último jogo aberto ao mais antigo. */

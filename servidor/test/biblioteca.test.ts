@@ -76,7 +76,7 @@ test('biblioteca soma os pontos de todos os jogos', async () => {
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(await r.json(), {
-    perfil: { nome: 'Guaxinim', foto: 'foto.jpg' },
+    perfil: { nome: 'Guaxinim', foto: 'foto.jpg', criador: false },
     pontos: 160,
     pontosAcimaDoLimite: 0,
     conquistasPorRaridade: { ultraRara: 1, rara: 0, incomum: 0, comum: 1 },

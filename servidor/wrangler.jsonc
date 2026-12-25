@@ -9,7 +9,7 @@
   // Guarda os erros na aba Observability do painel. O registro automático de cada
   // pedido fica desligado, porque leva o IP e a conta Steam da pessoa.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
-  // Faltam aqui, de propósito, os dois segredos: ver README.md.
+  // Faltam aqui, de propósito, os segredos: ver README.md.
   "ratelimits": [
     {
       "name": "LIMITE",
