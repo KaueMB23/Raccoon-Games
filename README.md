@@ -14,7 +14,7 @@ vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adiciona
 ## Baixar
 
 [Baixar o APK mais novo](https://github.com/KaueMB23/Raccoon-Games/raw/main/apk/raccoon-games.apk)
-(versão 0.3.1, Android 7 ou mais novo). O link é sempre o mesmo, e cada versão
+(versão 0.3.2, Android 7 ou mais novo). O link é sempre o mesmo, e cada versão
 instala por cima da anterior. Como o app ainda não está na Play Store, o Android
 pede permissão para instalar.
 
