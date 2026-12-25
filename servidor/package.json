@@ -16,5 +16,8 @@
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2",
     "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "psn-api": "^2.18.1"
   }
 }
