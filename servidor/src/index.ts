@@ -31,6 +31,7 @@ import {
 } from './login.ts';
 import { paginaDoXbox, voltarDoXbox } from './microsoft.ts';
 import { motivoValido, paraBusca, type Pessoas } from './pessoas.ts';
+import { testarPlayStation } from './playstation.ts';
 import { publicar } from './reviews.ts';
 import { Steam } from './steam.ts';
 
@@ -53,6 +54,8 @@ export interface Ambiente {
   /** O cadastro do app na Microsoft. Sem os dois, ninguém liga o Xbox. */
   APP_DO_XBOX?: string;
   SEGREDO_DO_XBOX?: string;
+  /** Código npsso da conta da PSN que é só do app. Só o teste de playstation.ts usa. */
+  CODIGO_DA_PSN?: string;
   LIMITE: RateLimit;
   PESSOAS: DurableObjectNamespace<Pessoas>;
   XBOX: DurableObjectNamespace<ContaXbox>;
@@ -98,6 +101,10 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
     }
     case 'GET /xbox/volta':
       return ir(voltarDoXbox(url));
+    case 'GET /playstation/teste':
+      return json(
+        await testarPlayStation(pedido, url.searchParams.get('nome'), ambiente.CODIGO_DA_PSN),
+      );
   }
 
   const [, area = '', id = '', dentro = ''] =

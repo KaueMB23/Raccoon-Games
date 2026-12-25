@@ -80,7 +80,7 @@ export const comSessao = async (caminho: string, opcoes?: RequestInit, conta = C
 
 type Resposta = object | string | number;
 
-/** Finge a Steam: cada método responde com um JSON, um texto ou um status. */
+/** Finge a Steam: cada método responde com um JSON, um texto, um status ou uma resposta pronta. */
 export function fingirSteam(respostas: Record<string, Resposta | ((url: URL) => Resposta)>) {
   const pedidos: { url: URL; opcoes?: RequestInit }[] = [];
   mock.method(globalThis, 'fetch', async (endereco: string, opcoes?: RequestInit) => {
@@ -90,6 +90,7 @@ export function fingirSteam(respostas: Record<string, Resposta | ((url: URL) => 
     if (!nome) throw new Error(`Consulta inesperada: ${url.pathname}`);
     const resposta = respostas[nome]!;
     const corpo = typeof resposta === 'function' ? resposta(url) : resposta;
+    if (corpo instanceof Response) return corpo;
     if (typeof corpo === 'number') return new Response('erro', { status: corpo });
     return typeof corpo === 'string' ? new Response(corpo) : Response.json(corpo);
   });

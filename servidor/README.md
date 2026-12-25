@@ -124,6 +124,17 @@ cada pessoa tem um `id` sorteado.
 Para mudar as tabelas, lembre que elas já existem com dados: `CREATE TABLE IF NOT
 EXISTS` não altera a que já está lá.
 
+## PlayStation, em teste
+
+`GET /playstation/teste?nome=` diz se dá para ler daqui os troféus de alguém, e em
+que etapa parou se não der. O app não usa, e o endereço só responde a quem tem a
+chave do teste, que fica fora do repositório.
+
+A Sony não oferece leitura oficial, e os termos dela proíbem robôs. Por isso a
+leitura usa uma conta da PSN que é só do app, que pode ser banida, e só enxerga
+quem deixa os troféus visíveis para qualquer pessoa. O código de um usuário nunca
+deve ser pedido: ele vale como a senha.
+
 ## Login no app
 
 1. Sorteie um `segredo` e calcule o `desafio`: SHA-256 dele em base64url, sem `=`.
@@ -159,6 +170,7 @@ Nenhum deles entra neste repositório, que é público.
 | `CONTA_DO_CRIADOR` | Opcional. Número da conta Steam (17 dígitos) de quem criou o app, a única que pode destacar a própria review e que cuida das denúncias. Crie como segredo: uma variável comum some na publicação seguinte |
 | `APP_DO_XBOX` | Opcional. Application (client) ID do cadastro na Microsoft. Também como segredo |
 | `SEGREDO_DO_XBOX` | Opcional. O valor (Value) do segredo criado nesse cadastro. Vence em no máximo dois anos: anote a data e troque antes |
+| `CODIGO_DA_PSN` | Opcional. Código `npsso` da conta da PSN que é só do app, para o teste do PlayStation. Vence em uns 2 meses |
 
 O cadastro na Microsoft é feito em <https://entra.microsoft.com>, em **App
 registrations > New registration**, só para contas pessoais (*Personal accounts
