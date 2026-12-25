@@ -1,0 +1,394 @@
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../dados/modelos.dart';
+import '../tema/cores.dart';
+import '../tema/tema.dart';
+import 'icone.dart';
+
+/// Cartão com o contorno preto grosso do design.
+class Cartao extends StatelessWidget {
+  const Cartao({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+    this.raio = 16,
+    this.cor = Cores.cartao,
+    this.borda = Cores.contorno,
+    this.fundo,
+    this.aoTocar,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double raio;
+  final Color cor;
+  final Color borda;
+
+  /// Desenho atrás do conteúdo, como o xadrez.
+  final Widget? fundo;
+  final VoidCallback? aoTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final conteudo = Padding(padding: padding, child: child);
+    return Container(
+      padding: const EdgeInsets.all(larguraContorno),
+      decoration: BoxDecoration(
+        color: borda,
+        borderRadius: BorderRadius.circular(raio),
+      ),
+      child: Material(
+        color: cor,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(raio - larguraContorno),
+        child: InkWell(
+          onTap: aoTocar,
+          child: fundo == null
+              ? conteudo
+              : Stack(
+                  children: [
+                    Positioned.fill(child: fundo!),
+                    conteudo,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Capa do jogo com contorno.
+class Capa extends StatelessWidget {
+  const Capa(
+    this.imagem, {
+    super.key,
+    this.largura = 54,
+    this.altura = 72,
+    this.raio = 8,
+  });
+
+  final String imagem;
+  final double largura;
+  final double altura;
+  final double raio;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: largura,
+    height: altura,
+    padding: const EdgeInsets.all(larguraContorno),
+    decoration: BoxDecoration(
+      color: Cores.contorno,
+      borderRadius: BorderRadius.circular(raio),
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(raio - larguraContorno),
+      child: SvgPicture.asset(
+        imagem,
+        fit: BoxFit.cover,
+        excludeFromSemantics: true,
+      ),
+    ),
+  );
+}
+
+class Barra extends StatelessWidget {
+  const Barra(this.fracao, {super.key, this.altura = 6});
+
+  final double fracao;
+  final double altura;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      height: altura,
+      alignment: Alignment.centerLeft,
+      decoration: ShapeDecoration(
+        color: Cores.linha,
+        shape: const StadiumBorder(),
+      ),
+      child: FractionallySizedBox(
+        widthFactor: fracao.clamp(0, 1),
+        heightFactor: 1,
+        child: const DecoratedBox(
+          decoration: ShapeDecoration(
+            color: Cores.lavanda,
+            shape: StadiumBorder(),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Botão em forma de pílula.
+class Pilula extends StatelessWidget {
+  const Pilula({
+    super.key,
+    required this.child,
+    required this.aoTocar,
+    this.cor = Cores.lavanda,
+    this.corDoTexto = Cores.tinta,
+    this.altura = alturaDeToque,
+    this.padding = const EdgeInsets.symmetric(horizontal: 18),
+    this.tamanhoDoTexto = 16,
+    this.peso = FontWeight.w700,
+    this.selecionada,
+  });
+
+  /// Botão largo do fim das telas.
+  const Pilula.larga({
+    super.key,
+    required this.child,
+    required this.aoTocar,
+    this.cor = Cores.lavanda,
+  }) : corDoTexto = Cores.tinta,
+       altura = 52,
+       padding = const EdgeInsets.symmetric(horizontal: 18),
+       tamanhoDoTexto = 18,
+       peso = FontWeight.w700,
+       selecionada = null;
+
+  final Widget child;
+  final VoidCallback aoTocar;
+  final Color cor;
+  final Color corDoTexto;
+  final double altura;
+  final EdgeInsets padding;
+  final double tamanhoDoTexto;
+  final FontWeight peso;
+
+  /// Preenchido só em botões que ligam e desligam, como os filtros.
+  final bool? selecionada;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    selected: selecionada,
+    child: Material(
+      color: cor,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: aoTocar,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: altura),
+          child: Padding(
+            padding: padding,
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: DefaultTextStyle.merge(
+                style: Textos.corpo.copyWith(
+                  color: corDoTexto,
+                  fontSize: tamanhoDoTexto,
+                  fontWeight: peso,
+                ),
+                textAlign: TextAlign.center,
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Pílula de filtro: lavanda quando escolhida.
+class Filtro extends StatelessWidget {
+  const Filtro({
+    super.key,
+    required this.texto,
+    required this.escolhido,
+    required this.aoTocar,
+    this.plataforma,
+  });
+
+  final String texto;
+  final bool escolhido;
+  final VoidCallback aoTocar;
+  final Plataforma? plataforma;
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = escolhido ? Cores.tinta : Cores.texto;
+    return Pilula(
+      aoTocar: aoTocar,
+      selecionada: escolhido,
+      cor: escolhido ? Cores.lavanda : Cores.cartao,
+      corDoTexto: cor,
+      peso: FontWeight.w600,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          if (plataforma != null)
+            Icone.plataforma(plataforma!, tamanho: 17, cor: cor),
+          Text(texto),
+        ],
+      ),
+    );
+  }
+}
+
+class BotaoRedondo extends StatelessWidget {
+  const BotaoRedondo({
+    super.key,
+    required this.icone,
+    required this.descricao,
+    required this.aoTocar,
+    this.cor = Colors.transparent,
+  });
+
+  final Icones icone;
+  final String descricao;
+  final VoidCallback aoTocar;
+  final Color cor;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    label: descricao,
+    child: Material(
+      color: cor,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: aoTocar,
+        child: SizedBox.square(
+          dimension: alturaDeToque,
+          child: Center(child: Icone(icone, tamanho: 22)),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Linha com um interruptor do lado direito.
+class LinhaDeMarcar extends StatelessWidget {
+  const LinhaDeMarcar({
+    super.key,
+    required this.titulo,
+    required this.marcada,
+    required this.aoMudar,
+    this.cor = Cores.lavanda,
+  });
+
+  final Widget titulo;
+  final bool marcada;
+  final ValueChanged<bool> aoMudar;
+  final Color cor;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      onTap: () => aoMudar(!marcada),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: DefaultTextStyle.merge(style: Textos.corpo, child: titulo),
+            ),
+            Checkbox(
+              value: marcada,
+              onChanged: (v) => aoMudar(v ?? false),
+              activeColor: cor,
+              checkColor: Cores.tinta,
+              side: const BorderSide(color: Cores.textoSuave, width: 2),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Linha fina entre itens de uma lista.
+class Divisoria extends StatelessWidget {
+  const Divisoria({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox(height: 1, child: ColoredBox(color: Cores.linha));
+}
+
+/// Lista na vertical com uma [Divisoria] entre os itens.
+class ComDivisorias extends StatelessWidget {
+  const ComDivisorias({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, filho) in children.indexed) ...[
+        if (i > 0) const Divisoria(),
+        filho,
+      ],
+    ],
+  );
+}
+
+/// Nome, detalhe e pontos de uma conquista.
+class LinhaDeConquista extends StatelessWidget {
+  const LinhaDeConquista({
+    super.key,
+    required this.conquista,
+    required this.detalhe,
+    this.jaContou = false,
+  });
+
+  final Conquista conquista;
+  final Widget detalhe;
+
+  /// A mesma conquista já valeu pontos em outra plataforma.
+  final bool jaContou;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(conquista.nome, style: Textos.corpoForte),
+                DefaultTextStyle.merge(style: Textos.pequeno, child: detalhe),
+              ],
+            ),
+          ),
+          if (jaContou)
+            Icone(Icones.certo, tamanho: 22, cor: Cores.textoSuave)
+          else
+            Text(
+              '+${conquista.raridade.pontos}',
+              semanticsLabel: '${conquista.raridade.pontos} pontos',
+              style: Textos.secao.copyWith(
+                color: Cores.dourado,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+void avisar(BuildContext context, String texto) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(texto)));
+}

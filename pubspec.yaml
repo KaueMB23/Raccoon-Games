@@ -1,0 +1,45 @@
+name: raccoon_games
+description: "Raccoon Games: suas contas de jogos em um nível só"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.6.0
+  go_router: ^18.2.1
+  material_ui: ^1.1.0
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/capas/
+    - assets/icones/
+    - assets/mascote/
+    - assets/plataformas/
+    - assets/fontes/OFL.txt
+
+  fonts:
+    - family: Gabarito
+      fonts:
+        - asset: assets/fontes/Gabarito-400.ttf
+          weight: 400
+        - asset: assets/fontes/Gabarito-500.ttf
+          weight: 500
+        - asset: assets/fontes/Gabarito-600.ttf
+          weight: 600
+        - asset: assets/fontes/Gabarito-700.ttf
+          weight: 700
+        - asset: assets/fontes/Gabarito-800.ttf
+          weight: 800
