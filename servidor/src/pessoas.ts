@@ -547,9 +547,13 @@ export class Pessoas extends DurableObject<Ambiente> {
     });
   }
 
-  /** Tira a review do ar, ou a deixa ou põe de volta. Falso se ela não existe. */
+  /**
+   * Tira a review do ar, ou a deixa ou põe de volta. Falso se ela não existe ou o
+   * autor já a apagou: a linha vazia que sobra não pode voltar ao ar.
+   */
   julgar(review: string, tirar: boolean): boolean {
-    if (this.#sql('SELECT 1 FROM reviews WHERE id = ?', review).length === 0) return false;
+    const existe = this.#sql("SELECT 1 FROM reviews WHERE id = ? AND texto <> ''", review);
+    if (existe.length === 0) return false;
     this.#sql('UPDATE reviews SET tirada = ? WHERE id = ?', tirar ? 1 : 0, review);
     this.#sql('UPDATE denuncias SET vista = 1 WHERE review = ?', review);
     return true;

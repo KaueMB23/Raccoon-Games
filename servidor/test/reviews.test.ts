@@ -401,6 +401,15 @@ test('a review tirada do ar some para todos, e quem escreveu fica sabendo', asyn
   assert.deepEqual([await textos('3'), await foraDoAr('1')], [['De novo.'], []]);
 });
 
+test('a review que o autor apagou não volta ao ar por uma lista velha', async () => {
+  const id = await comUmaReview();
+  await denunciar('2', id);
+  await julgar(id, true);
+  await escrever('1');
+  assert.equal(await julgar(id, false), 404);
+  assert.deepEqual([await textos('3'), (await ler('3', '?jogo=Hades')).media], [[], null]);
+});
+
 test('bloquear quem criou o app não esconde a review das denúncias', async () => {
   const id = await comUmaReview();
   const raccoon = (await pedir<Pessoa[]>('1', 'GET', '/pessoas?nome=raccoon')).dados[0]!.id;
