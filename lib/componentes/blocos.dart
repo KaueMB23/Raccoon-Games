@@ -482,10 +482,23 @@ class LinhaDeConquista extends StatelessWidget {
   );
 }
 
-void avisar(BuildContext context, String texto) {
+/// Recado que some sozinho. Com [desfazer], traz um botão para voltar atrás.
+void avisar(BuildContext context, String texto, {VoidCallback? desfazer}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(texto)));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(texto),
+        persist: false,
+        action: desfazer == null
+            ? null
+            : SnackBarAction(
+                label: 'Desfazer',
+                textColor: Cores.xadrezEscuro,
+                onPressed: desfazer,
+              ),
+      ),
+    );
 }
 
 /// Abre [pagina] no navegador ou no aplicativo dela.

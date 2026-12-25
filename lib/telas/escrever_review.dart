@@ -119,9 +119,24 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
     setState(() => _publicada = true);
   }
 
+  void _apagar(Review review) {
+    FocusScope.of(context).unfocus();
+    final estado = EstadoDoApp.ler(context)..apagarReview(review);
+    avisar(
+      context,
+      'Review apagada.',
+      desfazer: () => estado.publicarReview(review),
+    );
+    voltar(context, Rotas.reviews);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_publicada) return _Publicada(destaque: _destaque);
+    final anterior = switch (_jogo) {
+      final jogo? => EstadoDoApp.of(context).minhaReviewDe(jogo),
+      null => null,
+    };
     return TelaComVoltar(
       voltarPara: Rotas.reviews,
       children: [
@@ -184,6 +199,10 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
         ],
         const SizedBox(height: 10),
         Pilula.larga(aoTocar: _publicar, child: const Text('Publicar review')),
+        if (anterior != null) ...[
+          const SizedBox(height: 6),
+          BotaoDeTexto('Apagar review', aoTocar: () => _apagar(anterior)),
+        ],
       ],
     );
   }

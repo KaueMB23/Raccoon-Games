@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'dados/estado.dart';
 import 'dados/exemplo.dart';
+import 'dados/gaveta.dart';
 import 'dados/steam.dart';
 
 /// Endereço do servidor do app, escolhido ao gerar o APK. Sem ele, o app abre
@@ -14,11 +15,12 @@ const _servidor = String.fromEnvironment('SERVIDOR');
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferencias = SharedPreferencesAsync();
-  final estado = EstadoDoApp(
-    _servidor.isEmpty
-        ? const RepositorioExemplo()
-        : RepositorioSteam(Uri.parse(_servidor), abrirPagina: _abrirPagina),
-  );
+  final estado = _servidor.isEmpty
+      ? EstadoDoApp(const RepositorioExemplo())
+      : EstadoDoApp(
+          RepositorioSteam(Uri.parse(_servidor), abrirPagina: _abrirPagina),
+          gaveta: Gaveta(preferencias),
+        );
   final (jaEntrou, _) = await (
     preferencias.getBool('ja_entrou'),
     estado.abrir(),

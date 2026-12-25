@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'formatos.dart';
+import 'gaveta.dart';
 import 'modelos.dart';
 import 'nivel.dart';
 import 'repositorio.dart';
 
 /// Dados carregados mais o que a pessoa muda usando o app.
 class EstadoDoApp extends ChangeNotifier {
-  EstadoDoApp(this._repositorio);
+  EstadoDoApp(this._repositorio, {this._gaveta});
 
   final Repositorio _repositorio;
+
+  /// Sem ela, o que a pessoa faz no app some ao fechar.
+  final Gaveta? _gaveta;
 
   Biblioteca _biblioteca = Biblioteca.vazia;
   Nivel _nivel = Nivel.dosPontos(0);
@@ -56,9 +60,14 @@ class EstadoDoApp extends ChangeNotifier {
   /// Por que a última leitura não deu certo.
   ErroDeDados? get erro => _erro;
 
-  /// Vê se há uma conta ligada e, se houver, começa a ler os dados sem esperar
-  /// que eles cheguem.
+  /// Traz de volta o que a pessoa fez no app. Depois vê se há uma conta ligada
+  /// e, se houver, começa a ler os dados sem esperar que eles cheguem.
   Future<void> abrir() async {
+    if (_gaveta case final gaveta?) {
+      final (jogos, reviews) = await gaveta.abrir();
+      _jogos.addAll(jogos);
+      _reviews.addAll(reviews);
+    }
     if (await _repositorio.temConta()) unawaited(atualizar());
   }
 
@@ -126,19 +135,31 @@ class EstadoDoApp extends ChangeNotifier {
     return true;
   }
 
-  /// Desliga a conta e apaga do app tudo o que veio dela.
+  /// Põe na gaveta os jogos adicionados à mão e as reviews da pessoa.
+  void _guardar() {
+    final guardando = _gaveta?.guardar(
+      [
+        for (final jogo in _jogos)
+          if (jogo.edicoes.any((e) => e.aMao)) jogo,
+      ],
+      [
+        for (final review in _reviews)
+          if (review.minha) review,
+      ],
+    );
+    if (guardando != null) unawaited(guardando);
+  }
+
+  /// Desliga a conta e apaga do app tudo o que veio dela. O que a pessoa fez no
+  /// app não é da conta, então continua.
   Future<void> sair() async {
     _leitura++;
     _temConta = false;
     _carregou = false;
     _erro = null;
-    _biblioteca = Biblioteca.vazia;
-    _nivel = Nivel.dosPontos(0);
-    _jogos.clear();
-    _reviews.clear();
     _uteis.clear();
     _detalhes.clear();
-    _detalhados.clear();
+    _receber(Biblioteca.vazia);
     notifyListeners();
     await _repositorio.sair();
   }
@@ -196,14 +217,20 @@ class EstadoDoApp extends ChangeNotifier {
       plataforma,
       id: 'a-mao-${DateTime.now().microsecondsSinceEpoch}',
     );
-    if (adicionou) notifyListeners();
+    if (adicionou) {
+      _guardar();
+      notifyListeners();
+    }
     return adicionou;
   }
 
-  /// Junta com o jogo de mesmo nome, se houver. O [id] só vale para um novo.
+  /// Junta com o mesmo jogo, se ele já estiver na lista. Procura também pelo
+  /// nome, porque em cada loja o [id] é outro.
   bool _porAMao(String nome, Plataforma plataforma, {required String id}) {
     final edicao = Edicao.aMao(plataforma);
-    final i = _jogos.indexWhere((j) => paraBusca(j.nome) == paraBusca(nome));
+    final i = _jogos.indexWhere(
+      (j) => j.id == id || paraBusca(j.nome) == paraBusca(nome),
+    );
     if (i < 0) {
       _jogos.insert(0, Jogo(id: id, nome: nome, edicoes: [edicao]));
       return true;
@@ -234,6 +261,7 @@ class EstadoDoApp extends ChangeNotifier {
     } else {
       _jogos[i] = restante;
     }
+    _guardar();
     notifyListeners();
   }
 
@@ -262,6 +290,13 @@ class EstadoDoApp extends ChangeNotifier {
     } else {
       _reviews[antiga] = review;
     }
+    _guardar();
+    notifyListeners();
+  }
+
+  void apagarReview(Review review) {
+    _reviews.remove(review);
+    _guardar();
     notifyListeners();
   }
 
