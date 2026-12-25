@@ -17,11 +17,16 @@
       "simple": { "limit": 30, "period": 60 }
     }
   ],
-  // O banco de dados: src/pessoas.ts. Não tirar nem renomear, senão os dados se perdem.
+  // Os bancos de dados: src/pessoas.ts e src/conta_xbox.ts. Não tirar nem renomear,
+  // senão os dados se perdem.
   "durable_objects": {
-    "bindings": [{ "name": "PESSOAS", "class_name": "Pessoas" }]
+    "bindings": [
+      { "name": "PESSOAS", "class_name": "Pessoas" },
+      { "name": "XBOX", "class_name": "ContaXbox" }
+    ]
   },
   "exports": {
-    "Pessoas": { "type": "durable-object", "storage": "sqlite" }
+    "Pessoas": { "type": "durable-object", "storage": "sqlite" },
+    "ContaXbox": { "type": "durable-object", "storage": "sqlite" }
   }
 }

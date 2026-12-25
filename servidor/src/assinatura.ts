@@ -70,6 +70,41 @@ export async function marcaDe(segredo: string, conta: string): Promise<string> {
   return paraBase64Url(new Uint8Array(marca));
 }
 
+const cofreDe = async (segredo: string) =>
+  crypto.subtle.importKey(
+    'raw',
+    await crypto.subtle.digest('SHA-256', texto.encode(`cofre.${segredo}`)),
+    'AES-GCM',
+    false,
+    ['encrypt', 'decrypt'],
+  );
+
+/** Esconde um texto que só o servidor pode ler de volta. */
+export async function trancar(segredo: string, aberto: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const trancado = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    await cofreDe(segredo),
+    texto.encode(aberto),
+  );
+  return `${paraBase64Url(iv)}.${paraBase64Url(new Uint8Array(trancado))}`;
+}
+
+/** Nulo se o segredo do servidor mudou depois de [trancar]. */
+export async function destrancar(segredo: string, trancado: string): Promise<string | null> {
+  const [iv = '', corpo = ''] = trancado.split('.');
+  try {
+    const aberto = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: deBase64Url(iv) },
+      await cofreDe(segredo),
+      deBase64Url(corpo),
+    );
+    return new TextDecoder().decode(aberto);
+  } catch {
+    return null;
+  }
+}
+
 /** SHA-256 em base64url, como no PKCE. */
 export async function resumo(segredo: string): Promise<string> {
   return paraBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', texto.encode(segredo))));

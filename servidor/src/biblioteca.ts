@@ -1,3 +1,4 @@
+import type { Guardada, JogoDoXbox } from './conta_xbox.ts';
 import { ErroDoApp, perfilPrivado } from './erros.ts';
 import { paraBusca, type Resumo } from './pessoas.ts';
 import { LIMITE_POR_JOGO, PONTOS, raridadeDe, somar, type Raridade } from './raridade.ts';
@@ -51,11 +52,14 @@ export async function lerBiblioteca(steam: Steam, conta: string) {
   };
 }
 
-/** Os jogos de outra pessoa, com quantas conquistas ela tem em cada um. */
+/**
+ * Os jogos de outra pessoa, com quantas conquistas ela tem em cada um. Quando ela
+ * jogou não aparece para os outros.
+ */
 export async function lerJogosDe(steam: Steam, conta: string) {
   const jogos = await steam.jogos(conta);
   if (!jogos) throw perfilPrivado();
-  return (await lerProgresso(steam, conta, jogos)).map(({ conquistas, ...jogo }) => ({
+  return (await lerProgresso(steam, conta, jogos)).map(({ aberto, conquistas, ...jogo }) => ({
     ...jogo,
     ganhas: conquistas.length,
   }));
@@ -85,6 +89,7 @@ async function lerProgresso(steam: Steam, conta: string, jogos: JogoDaConta[]) {
         nome: jogo.name,
         minutos: jogo.playtime_forever,
         capa: capaDe(loja.get(jogo.appid)),
+        aberto: jogo.rtime_last_played ?? 0,
         total: total_achievements,
         conquistas: achievements.map((c): Conquista => ({
           nome: c.name,
@@ -94,18 +99,109 @@ async function lerProgresso(steam: Steam, conta: string, jogos: JogoDaConta[]) {
     });
 }
 
-/** A parte da biblioteca que todo mundo vê. */
-export const resumoDe = ({
-  perfil,
-  pontos,
-  conquistasPorRaridade,
-  jogos,
-}: Awaited<ReturnType<typeof lerBiblioteca>>): Resumo => ({
-  ...perfil,
-  pontos,
-  conquistas: Object.values(conquistasPorRaridade).reduce((soma, n) => soma + n, 0),
-  casos: jogos.filter((j) => j.total > 0 && j.conquistas.length >= j.total).length,
-});
+type Biblioteca = Awaited<ReturnType<typeof lerBiblioteca>>;
+
+/**
+ * O que a conta do Xbox acrescenta à da Steam. O mesmo jogo nas duas divide um
+ * limite de pontos só, e a mesma conquista vale uma vez, na Steam. Nenhuma das
+ * lojas diz que dois jogos são o mesmo, então vale o nome.
+ */
+export function somarXbox({ jogos: daSteam }: Biblioteca, { jogos, ...conta }: Guardada) {
+  const conhecidos = new Map<string, { steam: number | null; pontos: number; conquistas: Set<string> }>();
+  // Do fim para o começo: com nomes repetidos, fica o jogo aberto há menos tempo.
+  for (const { id, nome, conquistas } of daSteam.toReversed()) {
+    conhecidos.set(nomeSolto(nome), {
+      steam: id,
+      pontos: Math.min(somar(conquistas), LIMITE_POR_JOGO),
+      conquistas: new Set(conquistas.map((c) => c.nome)),
+    });
+  }
+
+  const conquistasPorRaridade = { ultraRara: 0, rara: 0, incomum: 0, comum: 0 };
+  let pontos = 0;
+  let pontosAcimaDoLimite = 0;
+  const juntos = jogos.map((jogo) => {
+    const nome = nomeSolto(jogo.nome);
+    const mesmo = conhecidos.get(nome) ?? { steam: null, pontos: 0, conquistas: new Set() };
+    const novas = jogo.conquistas.filter((c) => !mesmo.conquistas.has(c.nome));
+    const contam = Math.min(somar(novas), LIMITE_POR_JOGO - mesmo.pontos);
+    pontos += contam;
+    pontosAcimaDoLimite += somar(novas) - contam;
+    for (const { nome, raridade } of novas) {
+      conquistasPorRaridade[raridade]++;
+      mesmo.conquistas.add(nome);
+    }
+    // O app mostra um jogo por plataforma: outra edição no Xbox fica separada.
+    conhecidos.set(nome, { ...mesmo, steam: null, pontos: mesmo.pontos + contam });
+    const sobra = LIMITE_POR_JOGO - mesmo.pontos - contam;
+    return { jogo, novas, steam: mesmo.steam, sobra, jaTem: mesmo.conquistas };
+  });
+
+  return {
+    ...conta,
+    pontos,
+    pontosAcimaDoLimite,
+    conquistasPorRaridade,
+    recentes: juntos
+      .flatMap(({ jogo, novas }) => novas.map((c) => ({ ...c, jogo: jogo.nome })))
+      .filter((c) => c.ganhaEm > 0)
+      .sort((a, b) => b.ganhaEm - a.ganhaEm)
+      .slice(0, CONQUISTAS_RECENTES),
+    cacadas: juntos
+      .filter(({ jogo }) => jogo.aberto > 0)
+      .slice(0, JOGOS_RECENTES)
+      .flatMap(({ jogo, sobra, jaTem }) => {
+        const conquistas = jogo.sugestoes
+          .filter((c) => !jaTem.has(c.nome))
+          .slice(0, CONQUISTAS_POR_CACADA);
+        const pontos = Math.min(somar(conquistas), sobra);
+        return pontos > 0 ? [{ id: jogo.id, pontos, conquistas }] : [];
+      }),
+    jogos: juntos.map(({ jogo: { sugestoes, conquistas, ...jogo }, steam }) => ({
+      ...jogo,
+      /** O número do mesmo jogo na Steam da pessoa, se ela o tem lá. */
+      steam,
+      conquistas: conquistas.map(({ nome, raridade }): Conquista => ({ nome, raridade })),
+    })),
+  };
+}
+
+/** Os jogos do Xbox de outra pessoa, como `lerJogosDe` da Steam. */
+export function jogosDoXboxDe(guardada: Guardada | null, daSteam: { id: number; nome: string }[]) {
+  const naSteam = new Map(daSteam.toReversed().map((j) => [nomeSolto(j.nome), j.id]));
+  return (guardada?.jogos ?? []).map(({ aberto, sugestoes, conquistas, ...jogo }: JogoDoXbox) => {
+    const nome = nomeSolto(jogo.nome);
+    const steam = naSteam.get(nome) ?? null;
+    naSteam.delete(nome);
+    return { ...jogo, steam, ganhas: conquistas.length };
+  });
+}
+
+/** Só letras e números: uma loja escreve "Jogo®: Parte 2" e a outra, "Jogo - Parte 2". */
+export const nomeSolto = (nome: string) => paraBusca(nome).replace(/[^\p{L}\p{N}]+/gu, '') || nome;
+
+const completo = (jogo: { total: number; conquistas: unknown[] }) =>
+  jogo.total > 0 && jogo.conquistas.length >= jogo.total;
+
+/** A parte da biblioteca que todo mundo vê, com o Xbox de quem o ligou. */
+export function resumoDe(
+  { perfil, pontos, conquistasPorRaridade, jogos }: Biblioteca,
+  xbox: ReturnType<typeof somarXbox> | null,
+): Resumo {
+  const completosNaSteam = new Set(jogos.filter(completo).map((j) => j.id));
+  const casosNoXbox = (xbox?.jogos ?? []).filter(
+    (j) => completo(j) && !(j.steam !== null && completosNaSteam.has(j.steam)),
+  );
+  return {
+    ...perfil,
+    pontos: pontos + (xbox?.pontos ?? 0),
+    conquistas: quantas(conquistasPorRaridade) + (xbox ? quantas(xbox.conquistasPorRaridade) : 0),
+    casos: completosNaSteam.size + casosNoXbox.length,
+  };
+}
+
+const quantas = (porRaridade: Record<Raridade, number>) =>
+  Object.values(porRaridade).reduce((soma, n) => soma + n, 0);
 
 type JogoAberto = { id: number; nome: string } & Awaited<ReturnType<typeof conquistasDe>>;
 

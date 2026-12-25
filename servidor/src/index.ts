@@ -1,4 +1,13 @@
-import { lerBiblioteca, lerDesejos, lerJogo, lerJogosDe, resumoDe } from './biblioteca.ts';
+import {
+  jogosDoXboxDe,
+  lerBiblioteca,
+  lerDesejos,
+  lerJogo,
+  lerJogosDe,
+  resumoDe,
+  somarXbox,
+} from './biblioteca.ts';
+import { abrir, cadastroDoXbox, type ContaXbox } from './conta_xbox.ts';
 import {
   ErroDoApp,
   jogosEscondidos,
@@ -9,16 +18,26 @@ import {
   reviewNaoEncontrada,
   semLogin,
   semPerfil,
+  xboxDesligado,
 } from './erros.ts';
 import { jogosAMao } from './guardado.ts';
-import { abrirSessao, enderecoDeEntrada, sessaoDe, voltarParaOApp, type Sessao } from './login.ts';
+import {
+  abrirSessao,
+  conferirDesafio,
+  enderecoDeEntrada,
+  sessaoDe,
+  voltarParaOApp,
+  type Sessao,
+} from './login.ts';
+import { paginaDoXbox, voltarDoXbox } from './microsoft.ts';
 import { motivoValido, paraBusca, type Pessoas } from './pessoas.ts';
 import { publicar } from './reviews.ts';
 import { Steam } from './steam.ts';
 
+export { ContaXbox } from './conta_xbox.ts';
 export { Pessoas } from './pessoas.ts';
 
-/** Em letras. O pedido do login, o maior depois da cópia, não passa de 500. */
+/** Em letras. O pedido do login do Xbox, o maior depois da cópia, tem uns 2 mil. */
 const LIMITE_DO_CORPO = 10_000;
 
 /** A cópia do que a pessoa fez no app. Dá para guardar milhares de reviews. */
@@ -31,8 +50,12 @@ export interface Ambiente {
   SEGREDO_DA_SESSAO: string;
   /** Número da conta Steam de quem criou o app. Sem ele, ninguém destaca review. */
   CONTA_DO_CRIADOR?: string;
+  /** O cadastro do app na Microsoft. Sem os dois, ninguém liga o Xbox. */
+  APP_DO_XBOX?: string;
+  SEGREDO_DO_XBOX?: string;
   LIMITE: RateLimit;
   PESSOAS: DurableObjectNamespace<Pessoas>;
+  XBOX: DurableObjectNamespace<ContaXbox>;
 }
 
 export default {
@@ -58,11 +81,23 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
 
   switch (rota) {
     case 'GET /steam/entrar':
-      return ir(enderecoDeEntrada(url.origin, url.searchParams.get('desafio')));
+      return ir(enderecoDeEntrada(url.origin, conferirDesafio(url.searchParams.get('desafio'))));
     case 'GET /steam/volta':
       return ir(await voltarParaOApp(url, ambiente.SEGREDO_DA_SESSAO));
     case 'POST /steam/sessao':
       return json(await abrirSessao(await lerCorpo(pedido), ambiente.SEGREDO_DA_SESSAO));
+    case 'GET /xbox/entrar': {
+      const desafio = conferirDesafio(url.searchParams.get('desafio'));
+      const cadastro = cadastroDoXbox(ambiente);
+      // Quem abriu foi o navegador do celular, então o erro precisa voltar ao app.
+      return ir(
+        cadastro
+          ? paginaDoXbox(url.origin, desafio, cadastro)
+          : 'com.raccoongames.app://xbox?erro=xbox_desligado',
+      );
+    }
+    case 'GET /xbox/volta':
+      return ir(voltarDoXbox(url));
   }
 
   const [, area = '', id = '', dentro = ''] =
@@ -77,10 +112,12 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
       conta: sessao.conta,
       criador: sessao.conta === ambiente.CONTA_DO_CRIADOR?.trim(),
       id,
+      origem: url.origin,
       busca: url.searchParams,
       corpo: (limite) => lerCorpo(pedido, limite),
       steam: new Steam(ambiente.CHAVE_STEAM),
       pessoas,
+      xboxDe: (conta) => ambiente.XBOX.getByName(conta),
     }),
   );
 }
@@ -92,30 +129,54 @@ interface PedidoDaConta {
   criador: boolean;
   /** O jogo, a pessoa ou a review do endereço. Vazio nos que não têm. */
   id: string;
+  /** O endereço deste servidor. */
+  origem: string;
   busca: URLSearchParams;
   corpo: (limite?: number) => Promise<Record<string, unknown> | null>;
   steam: Steam;
   pessoas: DurableObjectStub<Pessoas>;
+  xboxDe: (conta: string) => DurableObjectStub<ContaXbox>;
 }
 
 /** Os endereços que só atendem quem entrou, cada um com os dados da conta dele. */
 const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
-  'GET /biblioteca': async ({ sessao, conta, criador, busca, steam, pessoas }) => {
-    const biblioteca = await lerBiblioteca(steam, conta);
+  'GET /biblioteca': async ({ sessao, conta, criador, busca, steam, pessoas, xboxDe }) => {
+    const [biblioteca, guardada] = await Promise.all([
+      lerBiblioteca(steam, conta),
+      xboxDe(conta).atualizada(),
+    ]);
+    const xbox = guardada && somarXbox(biblioteca, guardada);
     // Versões até a 0.4.1 não avisam que o perfil aparece para os outros, então
     // só é salvo o de quem pede.
     if (busca.has('perfil')) {
       // Sem isto a pessoa fica sem amigos, mas continua vendo os jogos.
       await pessoas
-        .salvar(sessao, resumoDe(biblioteca))
+        .salvar(sessao, resumoDe(biblioteca, xbox))
         .catch((erro: unknown) => console.error('salvar perfil', erro));
     }
-    return { ...biblioteca, perfil: { ...biblioteca.perfil, criador } };
+    // Versões até a 0.5.1 só conhecem a Steam, então o Xbox vai separado.
+    return { ...biblioteca, perfil: { ...biblioteca.perfil, criador }, xbox };
   },
   'GET /desejos': ({ conta, steam }) => lerDesejos(steam, conta),
   'GET /jogos/{id}': ({ conta, id, steam }) => {
     if (!/^\d{1,10}$/.test(id)) throw naoEncontrado();
     return lerJogo(steam, conta, Number(id));
+  },
+
+  'PUT /xbox': async ({ conta, origem, corpo, xboxDe }) => {
+    const { codigo, segredo } = (await corpo()) ?? {};
+    if (typeof codigo !== 'string' || typeof segredo !== 'string') {
+      throw pedidoInvalido('Falta o código do login do Xbox.');
+    }
+    return abrir(await xboxDe(conta).ligar({ codigo, segredo, origem }));
+  },
+  'DELETE /xbox': async ({ conta, xboxDe }) => {
+    await xboxDe(conta).desligar();
+    return {};
+  },
+  'GET /xbox/{id}': async ({ conta, id, xboxDe }) => {
+    if (!/^\d{1,20}$/.test(id)) throw naoEncontrado();
+    return abrir(await xboxDe(conta).detalhes(id));
   },
 
   'GET /amigos': async ({ conta, pessoas }) => (await pessoas.amigos(conta)) ?? falhar(semPerfil),
@@ -140,15 +201,16 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
   },
   'GET /pessoas/{id}': async ({ conta, id, pessoas }) =>
     (await pessoas.pessoa(conta, id)) ?? falhar(pessoaNaoEncontrada),
-  'GET /pessoas/{id}/jogos': async ({ conta, id, steam, pessoas }) => {
+  'GET /pessoas/{id}/jogos': async ({ conta, id, steam, pessoas, xboxDe }) => {
     const origem = (await pessoas.origemDosJogos(conta, id)) ?? falhar(jogosEscondidos);
-    return {
-      jogos: await lerJogosDe(steam, origem.steam).catch((erro: unknown) => {
+    const [jogos, xbox] = await Promise.all([
+      lerJogosDe(steam, origem.steam).catch((erro: unknown) => {
         // A mensagem de sempre ensina a pessoa a abrir o próprio perfil.
         throw erro instanceof ErroDoApp && erro.codigo === 'perfil_privado' ? jogosEscondidos() : erro;
       }),
-      aMao: jogosAMao(origem.guardado),
-    };
+      xboxDe(origem.steam).guardada(),
+    ]);
+    return { jogos, xbox: jogosDoXboxDe(xbox, jogos), aMao: jogosAMao(origem.guardado) };
   },
   'PUT /perfil': async ({ conta, corpo, pessoas }) => {
     const publico = (await corpo())?.publico;
@@ -156,7 +218,8 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     return (await pessoas.publicar(conta, publico)) ? { publico } : falhar(semPerfil);
   },
 
-  'DELETE /perfil': async ({ sessao, pessoas }) => {
+  'DELETE /perfil': async ({ sessao, conta, pessoas, xboxDe }) => {
+    await xboxDe(conta).desligar();
     await pessoas.apagar(sessao);
     return {};
   },
@@ -194,7 +257,7 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     const { dados, ...situacao } = await pessoas.guardado(conta);
     return { dados: JSON.parse(dados ?? 'null'), ...situacao };
   },
-  'PUT /guardado': async ({ conta, criador, busca, corpo, steam, pessoas }) => {
+  'PUT /guardado': async ({ conta, criador, busca, corpo, steam, pessoas, xboxDe }) => {
     const dados = await corpo(LIMITE_DA_COPIA);
     if (!dados) throw pedidoInvalido('Não deu para ler o que o app mandou.');
     // Versões até a 0.4.4 dizem que ninguém mais vê as reviews, então só são
@@ -203,7 +266,7 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     const mudaram =
       (await pessoas.guardar(conta, JSON.stringify(dados), paraPublicar)) ?? falhar(semPerfil);
     if (!paraPublicar) return {};
-    await publicar(mudaram, { conta, criador, steam, pessoas });
+    await publicar(mudaram, { conta, criador, steam, pessoas, xbox: xboxDe(conta) });
     return pessoas.situacao(conta);
   },
 };
