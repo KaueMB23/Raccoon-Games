@@ -55,7 +55,7 @@ void main() {
       0,
       (soma, e) => soma + e.key.pontos * e.value,
     );
-    expect(porRaridade, perfil.pontos);
+    expect(porRaridade - perfil.pontosAcimaDoLimite, perfil.pontos);
   });
 
   test('só contas ligadas dão pontos', () async {

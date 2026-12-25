@@ -149,6 +149,7 @@ Biblioteca bibliotecaDaSteam(Map conta, List desejos, DateTime agora) =>
         nome: conta['perfil']['nome'] as String,
         foto: conta['perfil']['foto'] as String?,
         pontosPorPlataforma: {Plataforma.steam: conta['pontos'] as int},
+        pontosAcimaDoLimite: conta['pontosAcimaDoLimite'] as int,
         conquistasPorRaridade: {
           for (final raridade in Raridade.values)
             raridade: conta['conquistasPorRaridade'][raridade.name] as int,
@@ -161,6 +162,17 @@ Biblioteca bibliotecaDaSteam(Map conta, List desejos, DateTime agora) =>
             _conquista(recente),
             recente['jogo'] as String,
             Plataforma.steam,
+          ),
+      ],
+      cacadas: [
+        for (final cacada in conta['cacadas'] as List)
+          Cacada(
+            jogo: '${cacada['id']}',
+            pontos: cacada['pontos'] as int,
+            conquistas: [
+              for (final conquista in cacada['conquistas'] as List)
+                _conquista(conquista as Map),
+            ],
           ),
       ],
       desejos: [for (final desejo in desejos) _desejo(desejo as Map)],

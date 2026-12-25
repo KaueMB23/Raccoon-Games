@@ -33,6 +33,7 @@ class ServidorFalso {
   final conta = <String, Object?>{
     'perfil': {'nome': 'Téo Teste', 'foto': null},
     'pontos': 245,
+    'pontosAcimaDoLimite': 0,
     'conquistasPorRaridade': {
       'ultraRara': 1,
       'rara': 1,
@@ -45,6 +46,15 @@ class ServidorFalso {
         'raridade': 'rara',
         'ganhaEm': 1700000000,
         'jogo': 'Gato Quântico',
+      },
+    ],
+    'cacadas': [
+      {
+        'id': 10,
+        'pontos': 60,
+        'conquistas': [
+          {'nome': 'Observador', 'raridade': 'rara', 'comoGanhar': 'Olhe'},
+        ],
       },
     ],
     'jogos': [

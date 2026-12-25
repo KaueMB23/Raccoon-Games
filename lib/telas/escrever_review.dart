@@ -97,14 +97,18 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
     }
     FocusScope.of(context).unfocus();
     final estado = EstadoDoApp.of(context);
+    final progresso = jogo!.edicaoPrincipal.progresso;
+    final comConquistas = progresso != null && !progresso.semConquistas;
     estado.publicarReview(
       Review(
         autor: estado.perfil.nome,
         nivelDoAutor: estado.nivel.numero,
-        jogo: jogo!.nome,
+        jogo: jogo.nome,
         capa: jogo.capa,
         plataforma: jogo.edicaoPrincipal.plataforma,
         horas: jogo.horas,
+        ganhas: comConquistas ? progresso.ganhas : null,
+        total: comConquistas ? progresso.total : null,
         nota: _nota,
         texto: texto,
         minha: true,

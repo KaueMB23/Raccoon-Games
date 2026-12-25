@@ -36,6 +36,16 @@ const _fantasma = Conquista(
   Raridade.ultraRara,
   comoGanhar: 'Termine sem ser visto',
 );
+const _colecionador = Conquista(
+  'Colecionador',
+  Raridade.rara,
+  comoGanhar: 'Ache os 40 itens perdidos',
+);
+const _madrugada = Conquista(
+  'Madrugada',
+  Raridade.incomum,
+  comoGanhar: 'Jogue das 0h às 5h',
+);
 const _voltaPerfeita = Conquista('Volta perfeita', Raridade.incomum);
 const _portaDaFrente = Conquista('Porta da frente', Raridade.comum);
 
@@ -67,19 +77,7 @@ final _jogos = [
             Conquista('Sete vidas', Raridade.incomum),
             _primeiraFuga,
           ],
-          faltam: [
-            _fantasma,
-            Conquista(
-              'Colecionador',
-              Raridade.rara,
-              comoGanhar: 'Ache os 40 itens perdidos',
-            ),
-            Conquista(
-              'Madrugada',
-              Raridade.incomum,
-              comoGanhar: 'Jogue das 0h às 5h',
-            ),
-          ],
+          faltam: [_fantasma, _colecionador, _madrugada],
         ),
       ),
       Edicao(
@@ -264,6 +262,34 @@ final _biblioteca = Biblioteca(
     ConquistaRecente(_voltaPerfeita, 'Kart do Mangue', Plataforma.xbox),
     ConquistaRecente(_portaDaFrente, 'Torre Nove', Plataforma.steam),
   ],
+  cacadas: const [
+    Cacada(
+      jogo: 'noite-no-beco',
+      pontos: 235,
+      conquistas: [_colecionador, _madrugada, _fantasma],
+    ),
+    Cacada(
+      jogo: 'torre-nove',
+      pontos: 360,
+      conquistas: [
+        Conquista(
+          'Nono andar',
+          Raridade.rara,
+          comoGanhar: 'Chegue ao topo da torre',
+        ),
+        Conquista(
+          'Sem olhar para trás',
+          Raridade.ultraRara,
+          comoGanhar: 'Suba três andares sem descer nenhuma escada',
+        ),
+        Conquista(
+          'Luz própria',
+          Raridade.ultraRara,
+          comoGanhar: 'Termine sem acender a lanterna',
+        ),
+      ],
+    ),
+  ],
   desejos: [
     Desejo(
       nome: 'Baralho Maldito',
@@ -298,6 +324,8 @@ final _biblioteca = Biblioteca(
       capa: _capa('beco'),
       plataforma: Plataforma.steam,
       horas: 42,
+      ganhas: 27,
+      total: 30,
       nota: 5,
       texto:
           'O beco muda a cada noite e nunca cansa. As conquistas de '
@@ -312,6 +340,8 @@ final _biblioteca = Biblioteca(
       capa: _capa('kart'),
       plataforma: Plataforma.xbox,
       horas: 38,
+      ganhas: 40,
+      total: 40,
       nota: 4,
       texto:
           'Ótimo para jogar com amigos no sofá. Faltou mais pista, mas a '
@@ -325,6 +355,8 @@ final _biblioteca = Biblioteca(
       capa: _capa('carta'),
       plataforma: Plataforma.xbox,
       horas: 12,
+      ganhas: 9,
+      total: 32,
       nota: 3,
       texto:
           'As cartas são lindas e o começo prende. Depois do terceiro chefe '

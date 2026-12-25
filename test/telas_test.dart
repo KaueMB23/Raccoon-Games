@@ -38,6 +38,28 @@ void main() {
     expect(find.text('Conquistas recentes'), findsOneWidget);
   });
 
+  testWidgets('a próxima caçada diz o que muda no nível', (tester) async {
+    await abrirApp(tester);
+    expect(find.text('Vale 235 dos 338 pontos até o nível 28'), findsOneWidget);
+    await tester.tap(find.text('Ver outra'));
+    await tester.pumpAndSettle();
+    expect(find.text('Com estas 3 você chega ao nível 28'), findsOneWidget);
+
+    await tester.tap(find.text('Torre Nove').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Suas conquistas na Steam'), findsOneWidget);
+  });
+
+  testWidgets('review mostra as conquistas e carimba quem fez todas', (
+    tester,
+  ) async {
+    await abrirApp(tester);
+    await abrirAba(tester, 'Reviews');
+    expect(find.text('27 de 30 conquistas'), findsOneWidget);
+    expect(find.text('40 de 40 conquistas'), findsOneWidget);
+    expect(find.text('Caso encerrado'), findsOneWidget);
+  });
+
   testWidgets('cada aba lembra onde a pessoa parou', (tester) async {
     await abrirApp(tester);
     await tester.tap(find.text('Ver meu nível'));
@@ -203,6 +225,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Obra-prima'), findsOneWidget);
     expect(find.textContaining('nunca cansa'), findsOneWidget);
+
+    // Publicar de novo guarda as conquistas do momento.
+    await tester.ensureVisible(find.text('Publicar review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Publicar review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver reviews'));
+    await tester.pumpAndSettle();
+    expect(find.text('27 de 30 conquistas'), findsOneWidget);
   });
 
   // Qualquer texto que não caiba vira erro de overflow e derruba o teste.

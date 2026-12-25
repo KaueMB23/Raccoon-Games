@@ -130,16 +130,12 @@ void main() {
     final servidor = ServidorFalso();
     await abrirApp(tester, repositorio: servidor.repositorio);
     ((servidor.conta['recentes'] as List).first as Map)['nome'] = 'Novinha';
-    await tester.fling(
-      find.text('Conquistas recentes'),
-      const Offset(0, 400),
-      1000,
-    );
+    await tester.fling(find.text('Próxima caçada'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Novinha'), findsOneWidget);
 
     servidor.semInternet = true;
-    await tester.fling(find.text('Novinha'), const Offset(0, 400), 1000);
+    await tester.fling(find.text('Próxima caçada'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.textContaining('Confira a internet'), findsOneWidget);
     expect(find.text('Novinha'), findsOneWidget);
@@ -176,6 +172,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Senha 50'), findsOneWidget);
     expect(find.text('Ver mais (10)'), findsOneWidget);
+  });
+
+  testWidgets('o limite por jogo aparece na conta dos pontos', (tester) async {
+    final servidor = ServidorFalso();
+    servidor.conta['pontosAcimaDoLimite'] = 2000;
+    ((servidor.conta['jogos'] as List).first as Map)['conquistas'] = [
+      for (var i = 0; i < 500; i++) {'nome': 'Fácil $i', 'raridade': 'comum'},
+    ];
+    await abrirApp(tester, repositorio: servidor.repositorio);
+    await tester.tap(find.text('Ver meu nível'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Passou do limite por jogo'));
+    expect(find.text('−2.000'), findsOneWidget);
+
+    await abrirAba(tester, 'Jogos');
+    await tester.tap(find.text('Gato Quântico'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('já deu o máximo de 3.000'), findsOneWidget);
+  });
+
+  testWidgets('sem caçada para sugerir, o bloco some', (tester) async {
+    final servidor = ServidorFalso()..conta['cacadas'] = <Object>[];
+    await abrirApp(tester, repositorio: servidor.repositorio);
+    expect(find.text('Próxima caçada'), findsNothing);
+    expect(find.text('Quase completo'), findsOneWidget);
   });
 
   testWidgets('desejos sem preço, grátis e em promoção', (tester) async {

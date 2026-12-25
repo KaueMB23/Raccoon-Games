@@ -54,12 +54,21 @@ test('biblioteca soma os pontos de todos os jogos', async () => {
         achievements: [
           { apiname: 'a', achieved: 1, unlocktime: 100, name: 'Fácil', description: '' },
           { apiname: 'b', achieved: 1, unlocktime: 200, name: 'Difícil', description: '' },
-          { apiname: 'c', achieved: 0, unlocktime: 0, name: 'Falta', description: '' },
+          { apiname: 'c', achieved: 0, unlocktime: 0, name: 'Secreta', description: '' },
+          { apiname: 'd', achieved: 0, unlocktime: 0, name: 'Impossível', description: 'Não dá.' },
+          { apiname: 'e', achieved: 0, unlocktime: 0, name: 'Sofrida', description: 'Sofra.' },
+          { apiname: 'f', achieved: 0, unlocktime: 0, name: 'Boa', description: 'Vá lá.' },
+          { apiname: 'g', achieved: 0, unlocktime: 0, name: 'Trivial', description: 'Abra.' },
+          { apiname: 'h', achieved: 0, unlocktime: 0, name: 'Quase boa', description: 'Volte lá.' },
         ],
       },
     },
     GetGlobalAchievementPercentagesForApp: {
-      achievementpercentages: { achievements: [{ name: 'a', percent: '80.0' }, { name: 'b', percent: '2.5' }] },
+      achievementpercentages: {
+        achievements: Object.entries({ a: 80, b: 2.5, c: 19, d: 0, e: 1, f: 19, g: 60, h: 45 }).map(
+          ([name, percent]) => ({ name, percent: `${percent}` }),
+        ),
+      },
     },
   });
 
@@ -69,10 +78,23 @@ test('biblioteca soma os pontos de todos os jogos', async () => {
   assert.deepEqual(await r.json(), {
     perfil: { nome: 'Guaxinim', foto: 'foto.jpg' },
     pontos: 160,
+    pontosAcimaDoLimite: 0,
     conquistasPorRaridade: { ultraRara: 1, rara: 0, incomum: 0, comum: 1 },
     recentes: [
       { nome: 'Difícil', raridade: 'ultraRara', ganhaEm: 200, jogo: 'Novo' },
       { nome: 'Fácil', raridade: 'comum', ganhaEm: 100, jogo: 'Novo' },
+    ],
+    // Sem a secreta e a impossível, as três que mais compensam.
+    cacadas: [
+      {
+        id: 20,
+        pontos: 95,
+        conquistas: [
+          { nome: 'Boa', raridade: 'rara', comoGanhar: 'Vá lá.' },
+          { nome: 'Quase boa', raridade: 'incomum', comoGanhar: 'Volte lá.' },
+          { nome: 'Trivial', raridade: 'comum', comoGanhar: 'Abra.' },
+        ],
+      },
     ],
     jogos: [
       {
@@ -93,6 +115,63 @@ test('biblioteca soma os pontos de todos os jogos', async () => {
     assert.equal((opcoes?.headers as Record<string, string>)['x-webapi-key'], 'chave-de-teste');
     assert.ok(!url.href.includes('chave-de-teste'), 'a chave não pode ir no endereço');
   }
+});
+
+test('um jogo só não passa do limite de pontos', async () => {
+  // 1.000 conquistas fáceis em um jogo, e 298 mais uma por ganhar em outro.
+  const faceis = (quantas: number) =>
+    Array.from({ length: quantas }, (_, i) => ({ name: `${i}`, player_percent_unlocked: '90' }));
+  const jogo = (appid: number, rtime_last_played = 0) => ({
+    appid,
+    name: `Jogo ${appid}`,
+    playtime_forever: 60,
+    has_community_visible_stats: true,
+    rtime_last_played,
+  });
+  fingirSteam({
+    GetPlayerSummaries: perfil,
+    GetOwnedGames: { response: { game_count: 2, games: [jogo(1, 9), jogo(2, 8)] } },
+    GetTopAchievementsForGames: {
+      response: {
+        games: [
+          { appid: 1, total_achievements: 1001, achievements: faceis(1000) },
+          { appid: 2, total_achievements: 299, achievements: faceis(298) },
+        ],
+      },
+    },
+    GetItems: { response: {} },
+    GetPlayerAchievements: (url) => ({
+      playerstats: {
+        achievements: [
+          ...faceis(url.searchParams.get('appid') === '1' ? 1000 : 298).map(({ name }) => ({
+            apiname: name,
+            achieved: 1,
+            unlocktime: 1,
+            name,
+            description: '',
+          })),
+          { apiname: 'x', achieved: 0, unlocktime: 0, name: 'Rara', description: 'Tente.' },
+        ],
+      },
+    }),
+    GetGlobalAchievementPercentagesForApp: {
+      achievementpercentages: { achievements: [{ name: 'x', percent: '10' }] },
+    },
+  });
+  const conta = (await (await comSessao('/biblioteca')).json()) as {
+    pontos: number;
+    pontosAcimaDoLimite: number;
+    conquistasPorRaridade: object;
+    cacadas: { id: number; pontos: number }[];
+  };
+  assert.equal(conta.pontos, 3000 + 2980);
+  assert.equal(conta.pontosAcimaDoLimite, 7000);
+  assert.deepEqual(conta.conquistasPorRaridade, { ultraRara: 0, rara: 0, incomum: 0, comum: 1298 });
+  // O jogo 1 já deu tudo o que podia, e no 2 só cabem mais 20 pontos.
+  assert.deepEqual(
+    conta.cacadas.map((c) => [c.id, c.pontos]),
+    [[2, 20]],
+  );
 });
 
 test('conta com muitos jogos é lida em partes', async () => {
@@ -214,7 +293,7 @@ test('jogo mostra descrição, conquistas ganhas e as que faltam', async () => {
   assert.equal(jogo.genero, 'Aventura');
   assert.equal(jogo.ano, 2020);
   assert.deepEqual(jogo.ganhas, [{ nome: 'Feita', raridade: 'incomum', ganhaEm: 100 }]);
-  assert.deepEqual(jogo.faltam, [{ nome: 'Secreta', raridade: 'rara', comoGanhar: null }]);
+  assert.deepEqual(jogo.faltam, [{ nome: 'Secreta', raridade: 'rara', comoGanhar: null, porcento: 10 }]);
 });
 
 test('jogo sem conquistas funciona, e jogo que não existe dá 404', async () => {
