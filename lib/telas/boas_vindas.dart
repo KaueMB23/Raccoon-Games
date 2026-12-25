@@ -3,26 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../componentes/blocos.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
+import '../componentes/ligar_steam.dart';
 import '../componentes/mascote.dart';
 import '../dados/modelos.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 
-class TelaBoasVindas extends StatefulWidget {
+class TelaBoasVindas extends StatelessWidget {
   const TelaBoasVindas({super.key, required this.aoContinuar});
 
+  /// A pessoa ligou a conta ou preferiu deixar para depois.
   final VoidCallback aoContinuar;
-
-  @override
-  State<TelaBoasVindas> createState() => _TelaBoasVindasState();
-}
-
-class _TelaBoasVindasState extends State<TelaBoasVindas> {
-  final _conectadas = <Plataforma>{};
-
-  void _alternar(Plataforma plataforma) => setState(() {
-    if (!_conectadas.remove(plataforma)) _conectadas.add(plataforma);
-  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -44,8 +35,9 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                 for (final plataforma in Plataforma.comLigacao) ...[
                   _LinhaDaPlataforma(
                     plataforma,
-                    conectada: _conectadas.contains(plataforma),
-                    aoTocar: () => _alternar(plataforma),
+                    acao: plataforma.disponivel
+                        ? BotaoDaSteam(aoEntrar: aoContinuar)
+                        : Text('Em breve', style: Textos.pequeno),
                   ),
                   const Divisoria(),
                 ],
@@ -61,9 +53,8 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                     Icone(Icones.cadeado, tamanho: 20, cor: Cores.textoSuave),
                     Expanded(
                       child: Text(
-                        'O app só lê seus jogos e conquistas. A compra '
-                        'acontece sempre na loja. Nesta versão de teste, os '
-                        'botões acima são só um exemplo.',
+                        'Você entra na página da própria Steam, e o app não vê sua '
+                        'senha. Ele só lê seus jogos, conquistas e desejos.',
                         style: Textos.pequeno.copyWith(fontSize: 15),
                       ),
                     ),
@@ -73,10 +64,8 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
                 const Spacer(),
                 Pilula.larga(
                   cor: Cores.texto,
-                  aoTocar: widget.aoContinuar,
-                  child: Text(
-                    _conectadas.isEmpty ? 'Conectar depois' : 'Continuar',
-                  ),
+                  aoTocar: aoContinuar,
+                  child: const Text('Conectar depois'),
                 ),
               ],
             ),
@@ -150,17 +139,12 @@ class _Topo extends StatelessWidget {
 }
 
 class _LinhaDaPlataforma extends StatelessWidget {
-  const _LinhaDaPlataforma(
-    this.plataforma, {
-    this.conectada = false,
-    this.aoTocar,
-  });
+  const _LinhaDaPlataforma(this.plataforma, {this.acao});
 
   final Plataforma plataforma;
-  final bool conectada;
 
-  /// Nulo nas plataformas em que os jogos entram à mão.
-  final VoidCallback? aoTocar;
+  /// Nula nas plataformas em que os jogos entram à mão.
+  final Widget? acao;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -182,20 +166,7 @@ class _LinhaDaPlataforma extends StatelessWidget {
             ],
           ),
         ),
-        if (aoTocar case final aoTocar?)
-          Semantics(
-            label: plataforma.nome,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 116),
-              child: Pilula(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                cor: conectada ? Cores.cartao : Cores.lavanda,
-                corDoTexto: conectada ? Cores.texto : Cores.tinta,
-                aoTocar: aoTocar,
-                child: Text(conectada ? 'Conectada' : 'Conectar'),
-              ),
-            ),
-          ),
+        ?acao,
       ],
     ),
   );

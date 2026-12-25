@@ -15,6 +15,9 @@ enum Plataforma {
   /// adiciona os jogos à mão, e eles não dão pontos de nível.
   final bool temLigacao;
 
+  /// A ligação já funciona. A do Xbox fica para depois.
+  bool get disponivel => this == steam;
+
   static final comLigacao = values.where((p) => p.temLigacao).toList();
   static final semLigacao = values.where((p) => !p.temLigacao).toList();
 
@@ -65,8 +68,18 @@ class Progresso {
   final List<Conquista> conquistas;
   final List<Conquista> faltam;
 
-  double get fracao => total == 0 ? 0 : ganhas / total;
+  /// Nem todo jogo tem conquistas.
+  bool get semConquistas => total == 0;
+
+  double get fracao => semConquistas ? 0 : ganhas / total;
   int get porcento => (fracao * 100).round();
+
+  Progresso comFaltam(List<Conquista> faltam) => Progresso(
+    ganhas: ganhas,
+    total: total,
+    conquistas: conquistas,
+    faltam: faltam,
+  );
 }
 
 /// O jogo em uma plataforma.
@@ -89,15 +102,41 @@ class Edicao {
 /// O que se sabe do jogo além do nome. Jogos adicionados à mão não têm.
 @immutable
 class Ficha {
-  const Ficha({
-    required this.genero,
-    required this.ano,
-    required this.descricao,
+  const Ficha({this.genero, this.ano, this.descricao});
+
+  final String? genero;
+  final int? ano;
+  final String? descricao;
+
+  /// "Aventura furtiva, 2024".
+  String get resumo => [?genero, ?ano?.toString()].join(', ');
+}
+
+/// O que só é lido quando a pessoa abre o jogo.
+@immutable
+class Detalhes {
+  const Detalhes({
+    required this.plataforma,
+    required this.ficha,
+    this.cena,
+    this.faltam = const [],
   });
 
-  final String genero;
-  final int ano;
-  final String descricao;
+  final Plataforma plataforma;
+  final Ficha ficha;
+  final String? cena;
+  final List<Conquista> faltam;
+
+  /// Tira de [faltam] as conquistas que a pessoa ganhou depois da leitura.
+  Detalhes sem(Set<String> ganhas) => Detalhes(
+    plataforma: plataforma,
+    ficha: ficha,
+    cena: cena,
+    faltam: [
+      for (final conquista in faltam)
+        if (!ganhas.contains(conquista.nome)) conquista,
+    ],
+  );
 }
 
 @immutable
@@ -106,6 +145,7 @@ class Jogo {
     required this.id,
     required this.nome,
     required this.edicoes,
+    this.edicoesCompletas = false,
     this.ficha,
     this.horas,
     this.capa,
@@ -116,10 +156,17 @@ class Jogo {
   final String id;
   final String nome;
   final List<Edicao> edicoes;
+
+  /// [edicoes] traz todas as plataformas em que o jogo saiu, e não só aquelas
+  /// em que a pessoa o tem. A Steam não informa as outras lojas.
+  final bool edicoesCompletas;
   final Ficha? ficha;
 
-  /// Nulo quando nenhuma conta ligada informa o tempo de jogo.
+  /// Nulo quando a pessoa nunca jogou ou nenhuma conta informa. Zero é menos
+  /// de uma hora.
   final int? horas;
+
+  /// Desenho do app ou endereço na internet.
   final String? capa;
 
   /// Imagem larga do topo da página do jogo. Sem ela, usa a [capa].
@@ -128,8 +175,7 @@ class Jogo {
   /// Média das reviews, de 1 a 5. Nula enquanto ninguém avaliou.
   final double? nota;
 
-  /// Sem [ficha] não dá para saber se o jogo também saiu em outro lugar.
-  bool get exclusivo => ficha != null && edicoes.length == 1;
+  bool get exclusivo => edicoesCompletas && edicoes.length == 1;
 
   Iterable<Edicao> get minhasEdicoes => edicoes.where((e) => e.minha);
 
@@ -154,14 +200,30 @@ class Jogo {
     return null;
   }
 
-  Jogo comEdicoes(List<Edicao> novas) => Jogo(
+  Jogo comEdicoes(List<Edicao> novas) => _copia(edicoes: novas);
+
+  Jogo comDetalhes(Detalhes detalhes) => _copia(
+    ficha: detalhes.ficha,
+    cena: detalhes.cena,
+    edicoes: [
+      for (final e in edicoes)
+        if (e.progresso case final progresso?
+            when e.plataforma == detalhes.plataforma)
+          Edicao(e.plataforma, progresso.comFaltam(detalhes.faltam))
+        else
+          e,
+    ],
+  );
+
+  Jogo _copia({List<Edicao>? edicoes, Ficha? ficha, String? cena}) => Jogo(
     id: id,
     nome: nome,
-    edicoes: novas,
-    ficha: ficha,
+    edicoes: edicoes ?? this.edicoes,
+    edicoesCompletas: edicoesCompletas,
+    ficha: ficha ?? this.ficha,
     horas: horas,
     capa: capa,
-    cena: cena,
+    cena: cena ?? this.cena,
     nota: nota,
   );
 }
@@ -180,30 +242,37 @@ class Oferta {
   const Oferta(this.plataforma, this.centavos, this.link, {this.centavosAntes});
 
   final Plataforma plataforma;
-  final int centavos;
+
+  /// Zero é grátis. Nulo quando a loja ainda não mostra preço.
+  final int? centavos;
   final Uri link;
 
   /// Preço cheio, quando a loja está em promoção.
   final int? centavosAntes;
 
-  int? get desconto => centavosAntes == null
-      ? null
-      : (100 - centavos * 100 / centavosAntes!).round();
+  int? get desconto => switch ((centavos, centavosAntes)) {
+    (final agora?, final antes?) => (100 - agora * 100 / antes).round(),
+    _ => null,
+  };
 }
 
 @immutable
 class Desejo {
   const Desejo({
     required this.nome,
-    required this.capa,
     required this.melhorOferta,
+    this.capa,
     this.outrasOfertas = const [],
+    this.emBreve = false,
   });
 
   final String nome;
-  final String capa;
+  final String? capa;
   final Oferta melhorOferta;
   final List<Oferta> outrasOfertas;
+
+  /// Ainda não foi lançado.
+  final bool emBreve;
 
   bool get emPromocao => melhorOferta.desconto != null;
 }
@@ -259,12 +328,16 @@ class ContaLigada {
 class Perfil {
   const Perfil({
     required this.nome,
-    required this.criador,
-    required this.pontosPorPlataforma,
-    required this.conquistasPorRaridade,
+    this.foto,
+    this.criador = false,
+    this.pontosPorPlataforma = const {},
+    this.conquistasPorRaridade = const {},
   });
 
   final String nome;
+
+  /// Endereço da foto da conta. Sem ela, aparece o guaxinim.
+  final String? foto;
 
   /// Dono do app, o único que pode destacar a própria review.
   final bool criador;
@@ -282,12 +355,15 @@ class Perfil {
 class Biblioteca {
   const Biblioteca({
     required this.perfil,
-    required this.jogos,
-    required this.recentes,
-    required this.desejos,
-    required this.reviews,
-    required this.contas,
+    this.jogos = const [],
+    this.recentes = const [],
+    this.desejos = const [],
+    this.reviews = const [],
+    this.contas = const [],
   });
+
+  /// O app de quem ainda não ligou nenhuma conta.
+  static const vazia = Biblioteca(perfil: Perfil(nome: 'Visitante'));
 
   final Perfil perfil;
   final List<Jogo> jogos;

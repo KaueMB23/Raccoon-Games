@@ -6,6 +6,7 @@ import '../componentes/campo.dart';
 import '../componentes/icone.dart';
 import '../componentes/tela_com_voltar.dart';
 import '../dados/estado.dart';
+import '../dados/formatos.dart';
 import '../dados/modelos.dart';
 import '../rotas.dart';
 import '../tema/cores.dart';
@@ -212,7 +213,7 @@ class _JogoEscolhido extends StatelessWidget {
                     children: [
                       NomeDaPlataforma(jogo.edicaoPrincipal.plataforma),
                       if (jogo.horas case final horas?)
-                        Text('$horas h', style: Textos.pequeno),
+                        Text(tempoDeJogo(horas), style: Textos.pequeno),
                       if (jogo.edicaoPrincipal.progresso case final progresso?)
                         Text(
                           '${progresso.ganhas} de ${progresso.total}',

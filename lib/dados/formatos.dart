@@ -8,6 +8,14 @@ String reais(int centavos) {
   return 'R\$ ${milhar(centavos ~/ 100)},$resto';
 }
 
+/// 42 vira "42 h". Zero quer dizer que a pessoa jogou pouco.
+String tempoDeJogo(int horas) =>
+    horas == 0 ? 'Menos de 1 h' : '${milhar(horas)} h';
+
+/// 2h05 da manhã vira "02:05".
+String horario(DateTime hora) =>
+    '${'${hora.hour}'.padLeft(2, '0')}:${'${hora.minute}'.padLeft(2, '0')}';
+
 /// 4.2 vira "4,2".
 String umaCasa(double valor) => valor.toStringAsFixed(1).replaceAll('.', ',');
 

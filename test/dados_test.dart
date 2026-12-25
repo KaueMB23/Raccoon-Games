@@ -74,7 +74,8 @@ void main() {
   group('jogo adicionado à mão', () {
     late EstadoDoApp estado;
     setUp(() async {
-      estado = EstadoDoApp(await const RepositorioExemplo().carregar());
+      estado = EstadoDoApp(const RepositorioExemplo());
+      await estado.atualizar();
     });
 
     test('entra na lista sem mudar o nível', () {
@@ -116,7 +117,8 @@ void main() {
   });
 
   test('publicar de novo o mesmo jogo troca a review antiga', () async {
-    final estado = EstadoDoApp(await const RepositorioExemplo().carregar());
+    final estado = EstadoDoApp(const RepositorioExemplo());
+    await estado.atualizar();
     final antes = estado.reviews.length;
     final beco = estado.jogos.first;
     Review nova(Jogo jogo) => Review(
@@ -146,6 +148,9 @@ void main() {
     expect(reais(4495), r'R$ 44,95');
     expect(reais(129905), r'R$ 1.299,05');
     expect(umaCasa(4.2), '4,2');
+    expect(tempoDeJogo(0), 'Menos de 1 h');
+    expect(tempoDeJogo(1234), '1.234 h');
+    expect(horario(DateTime(2026, 1, 1, 2, 5)), '02:05');
     expect(paraBusca(' ÚLTIMA Órbita'), 'ultima orbita');
   });
 }

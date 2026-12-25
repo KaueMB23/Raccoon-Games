@@ -1,11 +1,14 @@
-import 'package:flutter_svg/flutter_svg.dart';
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../dados/modelos.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 import 'fundos.dart';
 import 'icone.dart';
+import 'imagem.dart';
 
 /// Cartão com o contorno preto grosso do design.
 class Cartao extends StatelessWidget {
@@ -59,7 +62,8 @@ class Cartao extends StatelessWidget {
   }
 }
 
-/// Capa do jogo com contorno. Sem [imagem], mostra a inicial do [nome].
+/// Capa do jogo com contorno. Sem [imagem], ou enquanto ela não chega, mostra a
+/// inicial do [nome].
 class Capa extends StatelessWidget {
   const Capa(
     this.imagem, {
@@ -77,38 +81,37 @@ class Capa extends StatelessWidget {
   final double raio;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: largura,
-    height: altura,
-    padding: const EdgeInsets.all(larguraContorno),
-    decoration: BoxDecoration(
-      color: Cores.contorno,
-      borderRadius: BorderRadius.circular(raio),
-    ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(raio - larguraContorno),
-      child: switch (imagem) {
-        final imagem? => SvgPicture.asset(
-          imagem,
-          fit: BoxFit.cover,
-          excludeFromSemantics: true,
-        ),
-        null => ExcludeSemantics(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Positioned.fill(child: Xadrez()),
-              Text(
-                nome.characters.first.toUpperCase(),
-                textScaler: TextScaler.noScaling,
-                style: Textos.titulo.copyWith(fontSize: altura * .45),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final inicial = ExcludeSemantics(
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Positioned.fill(child: Xadrez()),
+          Text(
+            nome.characters.first.toUpperCase(),
+            textScaler: TextScaler.noScaling,
+            style: Textos.titulo.copyWith(fontSize: altura * .45),
           ),
-        ),
-      },
-    ),
-  );
+        ],
+      ),
+    );
+    return Container(
+      width: largura,
+      height: altura,
+      padding: const EdgeInsets.all(larguraContorno),
+      decoration: BoxDecoration(
+        color: Cores.contorno,
+        borderRadius: BorderRadius.circular(raio),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(raio - larguraContorno),
+        child: switch (imagem) {
+          final imagem? => Imagem(imagem, reserva: inicial),
+          null => inicial,
+        },
+      ),
+    );
+  }
 }
 
 class Barra extends StatelessWidget {
@@ -207,6 +210,38 @@ class Pilula extends StatelessWidget {
                 textAlign: TextAlign.center,
                 child: child,
               ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Ação discreta, em texto sublinhado.
+class BotaoDeTexto extends StatelessWidget {
+  const BotaoDeTexto(this.texto, {super.key, required this.aoTocar});
+
+  final String texto;
+  final VoidCallback aoTocar;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    widthFactor: 1,
+    heightFactor: 1,
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: aoTocar,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          child: Text(
+            texto,
+            style: Textos.corpoForte.copyWith(
+              color: Cores.lavanda,
+              decoration: TextDecoration.underline,
+              decorationColor: Cores.lavanda,
             ),
           ),
         ),
@@ -357,6 +392,48 @@ class ComDivisorias extends StatelessWidget {
   );
 }
 
+/// [ComDivisorias] para listas que podem ser enormes: mostra o começo e um botão
+/// para ver mais.
+class ListaComMais extends StatefulWidget {
+  const ListaComMais({super.key, required this.quantos, required this.linha});
+
+  final int quantos;
+  final Widget Function(int i) linha;
+
+  static const noComeco = 10;
+  static const porVez = 40;
+
+  @override
+  State<ListaComMais> createState() => _ListaComMaisState();
+}
+
+class _ListaComMaisState extends State<ListaComMais> {
+  int _limite = ListaComMais.noComeco;
+
+  @override
+  Widget build(BuildContext context) {
+    final visiveis = min(_limite, widget.quantos);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ComDivisorias(
+          children: [for (var i = 0; i < visiveis; i++) widget.linha(i)],
+        ),
+        if (visiveis < widget.quantos)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Pilula(
+              cor: Cores.linha,
+              corDoTexto: Cores.texto,
+              aoTocar: () => setState(() => _limite += ListaComMais.porVez),
+              child: Text('Ver mais (${widget.quantos - visiveis})'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Nome, detalhe e pontos de uma conquista.
 class LinhaDeConquista extends StatelessWidget {
   const LinhaDeConquista({
@@ -409,4 +486,15 @@ void avisar(BuildContext context, String texto) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(texto)));
+}
+
+/// Abre [pagina] no navegador ou no aplicativo dela.
+Future<void> abrirPagina(BuildContext context, Uri pagina) async {
+  final abriu = await launchUrl(
+    pagina,
+    mode: LaunchMode.externalApplication,
+  ).catchError((_) => false);
+  if (!abriu && context.mounted) {
+    avisar(context, 'Não deu para abrir a página. Tente de novo.');
+  }
 }

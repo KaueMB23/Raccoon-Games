@@ -1,9 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../componentes/blocos.dart';
 import '../componentes/icone.dart';
+import '../dados/estado.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
+import 'espera_dos_dados.dart';
 
 const _abas = [
   ('Início', Icones.inicio),
@@ -15,9 +18,10 @@ const _abas = [
 
 /// Barra de baixo com as cinco abas. Cada aba guarda onde a pessoa parou.
 class MolduraDasAbas extends StatelessWidget {
-  const MolduraDasAbas({super.key, required this.abas});
+  const MolduraDasAbas({super.key, required this.abas, required this.aoSair});
 
   final StatefulNavigationShell abas;
+  final VoidCallback aoSair;
 
   // Tocar na aba em que já se está volta para o começo dela.
   void _abrir(int i) =>
@@ -31,7 +35,7 @@ class MolduraDasAbas extends StatelessWidget {
       if (!saiu) abas.goBranch(0);
     },
     child: Scaffold(
-      body: abas,
+      body: _Conteudo(abas: abas, aoSair: aoSair),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           color: Cores.cartao,
@@ -59,6 +63,46 @@ class MolduraDasAbas extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _Conteudo extends StatelessWidget {
+  const _Conteudo({required this.abas, required this.aoSair});
+
+  final Widget abas;
+  final VoidCallback aoSair;
+
+  Future<void> _atualizar(BuildContext context) async {
+    final estado = EstadoDoApp.ler(context);
+    await estado.atualizar();
+    if (estado.erro case final erro? when context.mounted) {
+      avisar(context, erro.mensagem);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final estado = EstadoDoApp.of(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // As abas continuam montadas para a barra de baixo funcionar.
+        Offstage(
+          offstage: estado.esperando,
+          child: RefreshIndicator(
+            onRefresh: () => _atualizar(context),
+            // Puxar para baixo só faz sentido com uma conta para ler.
+            notificationPredicate: (n) =>
+                estado.temConta && defaultScrollNotificationPredicate(n),
+            edgeOffset: MediaQuery.paddingOf(context).top,
+            color: Cores.tinta,
+            backgroundColor: Cores.lavanda,
+            child: abas,
+          ),
+        ),
+        if (estado.esperando) TelaEsperaDosDados(aoSair: aoSair),
+      ],
+    );
+  }
 }
 
 class _Aba extends StatelessWidget {

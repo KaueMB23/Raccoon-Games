@@ -1,0 +1,218 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'apoio.dart';
+import 'servidor_falso.dart';
+
+/// Telas de quem usa a conta de verdade, do login ao erro.
+void main() {
+  setUpAll(carregarFontes);
+  WidgetController.hitTestWarningShouldBeFatal = true;
+
+  testWidgets('ligar a conta nas boas-vindas mostra os dados dela', (
+    tester,
+  ) async {
+    bool? entrou;
+    final servidor = ServidorFalso(contaLigada: false)..desistirDoLogin = true;
+    await abrirApp(
+      tester,
+      repositorio: servidor.repositorio,
+      jaEntrou: false,
+      aoEntrarOuSair: (v) => entrou = v,
+    );
+    await tester.tap(find.text('Conectar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Conectar'), findsOneWidget);
+
+    servidor
+      ..desistirDoLogin = false
+      ..loginRecusado = true;
+    await tester.tap(find.text('Conectar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('não confirmou o login'), findsOneWidget);
+
+    servidor.loginRecusado = false;
+    await tester.tap(find.text('Conectar'));
+    await tester.pumpAndSettle();
+    expect(entrou, isTrue);
+    expect(find.text('Sétima vida'), findsOneWidget);
+    // 245 pontos: 36 + 72 + 108 levam ao nível 4 e sobram 29 de 144.
+    expect(find.textContaining('Faltam 115 pontos'), findsOneWidget);
+
+    await abrirAba(tester, 'Perfil');
+    expect(find.text('Téo Teste'), findsOneWidget);
+    expect(find.text('Conectada'), findsOneWidget);
+    expect(find.text('Em breve'), findsOneWidget);
+    // Espera o aviso do login recusado sair da frente do botão.
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tester.ensureVisible(find.text('Sair da conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sair da conta'));
+    await tester.pumpAndSettle();
+    expect(entrou, isFalse);
+    expect(find.text('Conectar depois'), findsOneWidget);
+  });
+
+  testWidgets('sem conta, o app convida a ligar e aceita jogos à mão', (
+    tester,
+  ) async {
+    final servidor = ServidorFalso(contaLigada: false);
+    await abrirApp(tester, repositorio: servidor.repositorio, jaEntrou: false);
+    await tester.tap(find.text('Conectar depois'));
+    await tester.pumpAndSettle();
+    expect(find.text('Conquistas recentes'), findsNothing);
+    for (final aba in ['Início', 'Jogos', 'Desejos']) {
+      await abrirAba(tester, aba);
+      expect(find.text('Entrar com a Steam'), findsOneWidget, reason: aba);
+    }
+
+    await abrirAba(tester, 'Jogos');
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Epic').hitTestable());
+    await tester.enterText(find.byType(TextField), 'Jogo da Epic');
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jogo da Epic'), findsOneWidget);
+
+    await abrirAba(tester, 'Desejos');
+    await tester.tap(find.text('Entrar com a Steam'));
+    await tester.pumpAndSettle();
+    expect(find.text('Com Desconto'), findsOneWidget);
+    await abrirAba(tester, 'Jogos');
+    expect(find.text('Jogo da Epic'), findsOneWidget);
+    expect(find.text('Gato Quântico'), findsOneWidget);
+  });
+
+  testWidgets('sem resposta do servidor dá para tentar de novo', (
+    tester,
+  ) async {
+    final servidor = ServidorFalso()..semInternet = true;
+    await abrirApp(tester, repositorio: servidor.repositorio);
+    expect(find.text('Não deu desta vez'), findsOneWidget);
+    // A barra de baixo não pode quebrar enquanto não há dados.
+    await abrirAba(tester, 'Jogos');
+
+    final espera = Completer<void>();
+    servidor
+      ..semInternet = false
+      ..espera = espera;
+    await tester.tap(find.text('Tentar de novo'));
+    await tester.pump();
+    expect(find.text('Buscando seus jogos'), findsOneWidget);
+    espera.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Gato Quântico'), findsOneWidget);
+  });
+
+  testWidgets('perfil privado e acesso vencido explicam o que fazer', (
+    tester,
+  ) async {
+    final servidor = ServidorFalso()
+      ..erros['/biblioteca'] = (403, 'perfil_privado');
+    await abrirApp(tester, repositorio: servidor.repositorio);
+    expect(find.text('Abrir privacidade da Steam'), findsOneWidget);
+
+    servidor.erros['/biblioteca'] = (401, 'sem_login');
+    await tester.tap(find.text('Tentar de novo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Entre de novo'), findsOneWidget);
+
+    servidor.erros.clear();
+    await tester.tap(find.text('Entrar com a Steam'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sétima vida'), findsOneWidget);
+  });
+
+  testWidgets('puxar para baixo atualiza e avisa se não der', (tester) async {
+    final servidor = ServidorFalso();
+    await abrirApp(tester, repositorio: servidor.repositorio);
+    ((servidor.conta['recentes'] as List).first as Map)['nome'] = 'Novinha';
+    await tester.fling(
+      find.text('Conquistas recentes'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Novinha'), findsOneWidget);
+
+    servidor.semInternet = true;
+    await tester.fling(find.text('Novinha'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Confira a internet'), findsOneWidget);
+    expect(find.text('Novinha'), findsOneWidget);
+  });
+
+  testWidgets('o jogo busca a descrição e o que falta', (tester) async {
+    final servidor = ServidorFalso();
+    await abrirApp(tester, repositorio: servidor.repositorio);
+    await abrirAba(tester, 'Jogos');
+    expect(find.text('Sem conquistas'), findsOneWidget);
+    expect(find.text('Menos de 1 h'), findsOneWidget);
+
+    await tester.tap(find.text('Gato Quântico'));
+    await tester.pump();
+    expect(find.text('Buscando a descrição...'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('dois lugares'), findsOneWidget);
+    expect(find.textContaining('Exclusivo'), findsNothing);
+    await tester.tap(find.text('Abrir página do jogo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Olhe. Rara'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Voltar'));
+    await tester.pumpAndSettle();
+
+    // Listas compridas abrem aos poucos.
+    await tester.tap(find.text('Fila de Espera'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir página do jogo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Senha 11'), findsNothing);
+    await tester.ensureVisible(find.text('Ver mais (50)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver mais (50)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Senha 50'), findsOneWidget);
+    expect(find.text('Ver mais (10)'), findsOneWidget);
+  });
+
+  testWidgets('desejos sem preço, grátis e em promoção', (tester) async {
+    await abrirApp(tester, repositorio: ServidorFalso().repositorio);
+    await abrirAba(tester, 'Desejos');
+    expect(find.text('−75%'), findsOneWidget);
+    expect(find.text('menor preço'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Em breve'), 200);
+    expect(find.text('Grátis'), findsOneWidget);
+    expect(find.text('Ver na Steam'), findsNWidgets(2));
+  });
+
+  for (final (nome, tela, letra) in [
+    ('celular estreito', const Size(320, 640), 1.0),
+    ('letra grande do sistema', const Size(360, 740), 1.6),
+  ]) {
+    testWidgets('as telas sem dados cabem: $nome', (tester) async {
+      final servidor = ServidorFalso()
+        ..erros['/biblioteca'] = (403, 'perfil_privado');
+      final repositorio = servidor.repositorio;
+      await abrirApp(
+        tester,
+        repositorio: repositorio,
+        tela: tela,
+        letra: letra,
+      );
+      await tester.ensureVisible(find.text('Sair da conta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sair da conta'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Conectar depois'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Conectar depois'));
+      await tester.pumpAndSettle();
+      for (final aba in ['Jogos', 'Desejos', 'Reviews', 'Perfil', 'Início']) {
+        await abrirAba(tester, aba);
+      }
+    });
+  }
+}

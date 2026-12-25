@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../componentes/blocos.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
+import '../componentes/imagem.dart';
+import '../componentes/ligar_steam.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
@@ -34,18 +36,8 @@ class TelaPerfil extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Contas ligadas', style: Textos.secao),
-              for (final conta in estado.contas) ...[
-                _LinhaDaConta(
-                  conta,
-                  aoReconectar: () {
-                    estado.reconectar(conta.plataforma);
-                    // A ligação real com as lojas ainda não existe.
-                    avisar(
-                      context,
-                      'Só um exemplo: a ligação de verdade ainda vai chegar.',
-                    );
-                  },
-                ),
+              for (final plataforma in Plataforma.comLigacao) ...[
+                _LinhaDaConta(plataforma, estado.conta(plataforma)),
                 const Divisoria(),
               ],
               const SizedBox(height: 24),
@@ -71,31 +63,15 @@ class TelaPerfil extends StatelessWidget {
                 aoMudar: (v) => estado.avisarNivel = v,
               ),
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Semantics(
-                  button: true,
-                  child: InkWell(
-                    onTap: aoSair,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      child: Text(
-                        'Sair do app',
-                        style: Textos.corpoForte.copyWith(
-                          color: Cores.lavanda,
-                          decoration: TextDecoration.underline,
-                          decorationColor: Cores.lavanda,
-                        ),
-                      ),
-                    ),
-                  ),
+              if (estado.temConta)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: BotaoDeTexto('Sair da conta', aoTocar: aoSair),
                 ),
-              ),
               const SizedBox(height: 8),
               Text(
-                'Versão de teste: jogos, preços, pontos e reviews são exemplos '
-                'inventados.',
+                'Versão de teste: os avisos ainda não são enviados. Jogos '
+                'adicionados à mão e reviews somem ao fechar o app.',
                 style: Textos.pequeno,
               ),
             ],
@@ -150,10 +126,10 @@ class _Topo extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(28),
                     border: Border.all(color: Cores.lavanda, width: 4),
-                    image: const DecorationImage(
-                      image: AssetImage('assets/mascote/avatar.webp'),
-                      fit: BoxFit.cover,
-                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: FotoDoPerfil(perfil),
                   ),
                 ),
                 Expanded(
@@ -183,10 +159,12 @@ class _Topo extends StatelessWidget {
 }
 
 class _LinhaDaConta extends StatelessWidget {
-  const _LinhaDaConta(this.conta, {required this.aoReconectar});
+  const _LinhaDaConta(this.plataforma, this.conta);
 
-  final ContaLigada conta;
-  final VoidCallback aoReconectar;
+  final Plataforma plataforma;
+
+  /// Nula se a pessoa ainda não ligou a conta.
+  final ContaLigada? conta;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -194,23 +172,24 @@ class _LinhaDaConta extends StatelessWidget {
     child: Row(
       spacing: 12,
       children: [
-        Icone.plataforma(conta.plataforma, tamanho: 28),
+        Icone.plataforma(plataforma, tamanho: 28),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(conta.plataforma.nome, style: Textos.nomeDoJogo),
-              Text(conta.situacao, style: Textos.pequeno),
+              Text(plataforma.nome, style: Textos.nomeDoJogo),
+              Text(
+                conta?.situacao ??
+                    (plataforma.disponivel ? 'Ainda não ligada' : 'Em breve'),
+                style: Textos.pequeno,
+              ),
             ],
           ),
         ),
-        if (conta.vencida)
-          Pilula(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            aoTocar: aoReconectar,
-            child: const Text('Reconectar'),
-          )
-        else
+        if (conta == null || conta!.vencida) ...[
+          if (plataforma.disponivel)
+            BotaoDaSteam(texto: conta == null ? 'Conectar' : 'Reconectar'),
+        ] else
           Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 6,

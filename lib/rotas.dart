@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +48,12 @@ GoRouter criarRotas({
   required ValueChanged<bool> aoEntrarOuSair,
 }) {
   final raiz = GlobalKey<NavigatorState>();
+  void sair(BuildContext context) {
+    aoEntrarOuSair(false);
+    unawaited(EstadoDoApp.ler(context).sair());
+    context.go(Rotas.boasVindas);
+  }
+
   return GoRouter(
     navigatorKey: raiz,
     initialLocation: inicial,
@@ -60,7 +68,8 @@ GoRouter criarRotas({
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, abas) => MolduraDasAbas(abas: abas),
+        builder: (context, _, abas) =>
+            MolduraDasAbas(abas: abas, aoSair: () => sair(context)),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -98,7 +107,7 @@ GoRouter criarRotas({
                     path: 'jogo/:id',
                     redirect: (context, rota) {
                       final id = rota.pathParameters['id'];
-                      final existe = _estado(context).jogo(id) != null;
+                      final existe = EstadoDoApp.ler(context).jogo(id) != null;
                       return existe ? null : Rotas.jogos;
                     },
                     builder: (_, rota) =>
@@ -125,7 +134,7 @@ GoRouter criarRotas({
                   GoRoute(
                     path: 'escrever',
                     builder: (context, rota) => TelaEscreverReview(
-                      jogo: _estado(context)
+                      jogo: EstadoDoApp.ler(context)
                           .jogo(rota.uri.queryParameters['jogo']),
                     ),
                   ),
@@ -137,12 +146,8 @@ GoRouter criarRotas({
             routes: [
               GoRoute(
                 path: Rotas.perfil,
-                builder: (context, _) => TelaPerfil(
-                  aoSair: () {
-                    aoEntrarOuSair(false);
-                    context.go(Rotas.boasVindas);
-                  },
-                ),
+                builder: (context, _) =>
+                    TelaPerfil(aoSair: () => sair(context)),
               ),
             ],
           ),
@@ -151,7 +156,3 @@ GoRouter criarRotas({
     ],
   );
 }
-
-/// Só consulta, sem redesenhar a rota quando o estado muda.
-EstadoDoApp _estado(BuildContext context) =>
-    context.getInheritedWidgetOfExactType<EscopoDoEstado>()!.notifier!;

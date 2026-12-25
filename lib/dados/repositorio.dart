@@ -1,10 +1,43 @@
 import 'modelos.dart';
 
-/// De onde vêm os dados do app.
+/// De onde vêm os dados do app: as contas de verdade (steam.dart) ou o exemplo
+/// (exemplo.dart).
 ///
-/// Hoje só existe o de exemplo (exemplo.dart). A ligação real com Steam e Xbox
-/// entra aqui como outra implementação, sem mexer nas telas. Ela precisa falar
-/// com um servidor do app: a chave da Steam não pode vir dentro do aplicativo.
+/// O que falha com um motivo que a pessoa precisa saber lança [ErroDeDados].
 abstract interface class Repositorio {
+  /// Já existe uma conta ligada neste celular.
+  Future<bool> temConta();
+
   Future<Biblioteca> carregar();
+
+  /// O que a lista não traz sobre [jogo]. Nulo se nenhuma conta informa.
+  Future<Detalhes?> detalhar(Jogo jogo);
+
+  /// Abre o login da Steam. Falso se a pessoa desistiu no meio.
+  Future<bool> entrarNaSteam();
+
+  /// Esquece a conta ligada.
+  Future<void> sair();
+}
+
+enum MotivoDoErro {
+  /// O acesso venceu ou foi desfeito. É preciso entrar de novo.
+  semLogin,
+
+  /// A pessoa não deixa os jogos visíveis no perfil da Steam.
+  perfilPrivado,
+
+  /// Internet, servidor ou loja fora do ar. Tentar de novo pode resolver.
+  falha,
+}
+
+class ErroDeDados implements Exception {
+  const ErroDeDados(this.mensagem, [this.motivo = MotivoDoErro.falha]);
+
+  /// Já em português, pronta para mostrar.
+  final String mensagem;
+  final MotivoDoErro motivo;
+
+  @override
+  String toString() => 'ErroDeDados($motivo): $mensagem';
 }

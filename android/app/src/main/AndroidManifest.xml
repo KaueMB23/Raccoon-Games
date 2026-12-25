@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Sem cópia de segurança: a sessão da Steam só abre no celular em que foi
+         guardada. -->
     <application
+        android:allowBackup="false"
         android:label="Raccoon Games"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
@@ -24,6 +28,19 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Recebe a pessoa de volta do login da Steam. O endereço é o mesmo de
+             servidor/src/login.ts. -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="com.raccoongames.app"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

@@ -69,7 +69,7 @@ class _PainelDePlataformasState extends State<PainelDePlataformas> {
           _AMao(edicao.plataforma, aoRemover: widget.aoRemover)
         else if (progresso == null)
           _NaoTenho(edicao.plataforma, widget.aoIrParaDesejos)
-        else ...[
+        else if (!progresso.semConquistas) ...[
           const SizedBox(height: 16),
           Row(
             children: [
@@ -84,34 +84,29 @@ class _PainelDePlataformasState extends State<PainelDePlataformas> {
           ),
           const SizedBox(height: 8),
           Barra(progresso.fracao, altura: 8),
-          ComDivisorias(
-            children: [
-              for (final conquista in progresso.conquistas)
-                _conquistaGanha(edicao, conquista),
-            ],
+          ListaComMais(
+            key: ValueKey(edicao.plataforma),
+            quantos: progresso.conquistas.length,
+            linha: (i) => _conquistaGanha(edicao, progresso.conquistas[i]),
           ),
           if (widget.mostrarFaltam && progresso.faltam.isNotEmpty) ...[
             const SizedBox(height: 14),
             Text('Ainda faltam', style: Textos.nomeDoJogo),
-            ComDivisorias(
-              children: [
-                for (final conquista in progresso.faltam)
-                  LinhaDeConquista(
-                    conquista: conquista,
-                    detalhe: Text(
-                      [
-                        ?conquista.comoGanhar,
-                        conquista.raridade.nome,
-                      ].join('. '),
-                    ),
-                  ),
-              ],
+            ListaComMais(
+              key: ValueKey(('faltam', edicao.plataforma)),
+              quantos: progresso.faltam.length,
+              linha: (i) => _conquistaQueFalta(progresso.faltam[i]),
             ),
           ],
         ],
       ],
     );
   }
+
+  Widget _conquistaQueFalta(Conquista conquista) => LinhaDeConquista(
+    conquista: conquista,
+    detalhe: Text([?conquista.comoGanhar, conquista.raridade.nome].join('. ')),
+  );
 
   Widget _conquistaGanha(Edicao edicao, Conquista conquista) {
     final antes = widget.jogo.jaContouEm(edicao, conquista);
@@ -153,6 +148,7 @@ class _UmaPlataforma extends StatelessWidget {
               ),
               Text(
                 switch (edicao.progresso) {
+                  final p? when p.semConquistas => 'Sem conquistas',
                   final p? => '${p.ganhas} de ${p.total} conquistas',
                   null => 'Adicionado à mão',
                 },
@@ -213,6 +209,7 @@ class _CartaoDePlataforma extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(
                 switch (edicao) {
+                  Edicao(progresso: Progresso(semConquistas: true)) => 'Tenho',
                   Edicao(:final progresso?) =>
                     '${progresso.ganhas} de ${progresso.total}',
                   Edicao(aMao: true) => 'À mão',

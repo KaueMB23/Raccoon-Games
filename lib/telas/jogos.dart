@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
 import '../componentes/campo.dart';
+import '../componentes/com_detalhes.dart';
 import '../componentes/icone.dart';
+import '../componentes/ligar_steam.dart';
 import '../componentes/painel_de_plataformas.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
@@ -26,9 +28,10 @@ class _TelaJogosState extends State<TelaJogos> {
 
   @override
   Widget build(BuildContext context) {
+    final estado = EstadoDoApp.of(context);
     final busca = paraBusca(_busca);
     final jogos = [
-      for (final jogo in EstadoDoApp.of(context).jogos)
+      for (final jogo in estado.jogos)
         if ((_conta == null || jogo.estaEm(_conta!)) &&
             paraBusca(jogo.nome).contains(busca))
           jogo,
@@ -96,7 +99,17 @@ class _TelaJogosState extends State<TelaJogos> {
               ),
             ),
           ),
-          if (jogos.isEmpty)
+          if (!estado.temConta)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(margemDaTela, 2, margemDaTela, 12),
+                child: ConviteDaSteam(
+                  'Seus jogos aparecem aqui com horas e conquistas. Se '
+                  'preferir, toque em Adicionar e coloque jogos à mão.',
+                ),
+              ),
+            ),
+          if (jogos.isEmpty && (estado.temConta || estado.jogos.isNotEmpty))
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -104,8 +117,10 @@ class _TelaJogosState extends State<TelaJogos> {
                   vertical: 40,
                 ),
                 child: Text(
-                  'Nenhum jogo com esse nome aqui. Tente outra conta ou outra '
-                  'busca.',
+                  busca.isEmpty
+                      ? 'Nenhum jogo aqui ainda.'
+                      : 'Nenhum jogo com esse nome aqui. Tente outra conta ou '
+                            'outra busca.',
                   textAlign: TextAlign.center,
                   style: Textos.corpo.copyWith(color: Cores.textoSuave),
                 ),
@@ -140,7 +155,10 @@ class _TelaJogosState extends State<TelaJogos> {
       barrierLabel: 'Fechar descrição',
       clipBehavior: Clip.antiAlias,
       shape: const _TopoComContorno(),
-      builder: (_) => _DescricaoDoJogo(jogo),
+      builder: (_) => ComDetalhes(
+        id: jogo.id,
+        construir: (jogo, buscando) => _DescricaoDoJogo(jogo, buscando),
+      ),
     );
     if (destino != null && context.mounted) context.go(destino);
   }
@@ -180,11 +198,13 @@ class _LinhaDoJogo extends StatelessWidget {
                         for (final edicao in jogo.minhasEdicoes)
                           NomeDaPlataforma(edicao.plataforma),
                         if (jogo.horas case final horas?)
-                          Text('$horas h', style: Textos.pequeno),
+                          Text(tempoDeJogo(horas), style: Textos.pequeno),
                       ],
                     ),
                     if (progresso == null)
                       Text('Adicionado à mão', style: Textos.pequeno)
+                    else if (progresso.semConquistas)
+                      Text('Sem conquistas', style: Textos.pequeno)
                     else
                       Row(
                         spacing: 10,
@@ -251,9 +271,10 @@ class _TopoComContorno extends RoundedRectangleBorder {
 /// Painel que sobe ao tocar em um jogo. Fecha devolvendo a rota para onde a
 /// pessoa quer ir, se tocou em algum botão.
 class _DescricaoDoJogo extends StatelessWidget {
-  const _DescricaoDoJogo(this.jogo);
+  const _DescricaoDoJogo(this.jogo, this.buscando);
 
   final Jogo jogo;
+  final bool buscando;
 
   @override
   Widget build(BuildContext context) {
@@ -298,19 +319,19 @@ class _DescricaoDoJogo extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (ficha != null)
-                          Text('${ficha.genero}, ${ficha.ano}', style: suave),
+                        if (ficha != null && ficha.resumo.isNotEmpty)
+                          Text(ficha.resumo, style: suave),
                         if (jogo.horas case final horas?)
-                          Text('$horas h jogadas', style: suave),
+                          Text('${tempoDeJogo(horas)} de jogo', style: suave),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-              if (ficha != null) ...[
+              if (buscando || ficha?.descricao != null) ...[
                 Text(
-                  ficha.descricao,
+                  ficha?.descricao ?? 'Buscando a descrição...',
                   style: Textos.corpo.copyWith(height: 1.4),
                 ),
                 const SizedBox(height: 16),

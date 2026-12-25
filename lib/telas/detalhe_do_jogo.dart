@@ -1,10 +1,11 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/com_detalhes.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
+import '../componentes/imagem.dart';
 import '../componentes/painel_de_plataformas.dart';
 import '../componentes/tela_com_voltar.dart';
 import '../dados/estado.dart';
@@ -27,15 +28,17 @@ class TelaDetalheDoJogo extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final jogo = EstadoDoApp.of(context).jogo(id);
-    // O jogo acabou de sair da lista e a tela está fechando.
-    if (jogo == null) return const SizedBox.shrink();
+  Widget build(BuildContext context) => ComDetalhes(
+    id: id,
+    construir: (jogo, buscando) => _pagina(context, jogo, buscando),
+  );
+
+  Widget _pagina(BuildContext context, Jogo jogo, bool buscando) {
     final ficha = jogo.ficha;
     final imagem = jogo.cena ?? jogo.capa;
     final resumo = [
-      if (ficha != null) '${ficha.genero}, ${ficha.ano}',
-      if (jogo.horas case final horas?) '$horas h jogadas',
+      if (ficha != null && ficha.resumo.isNotEmpty) ficha.resumo,
+      if (jogo.horas case final horas?) '${tempoDeJogo(horas)} de jogo',
     ].join('. ');
     final topo = MediaQuery.paddingOf(context).top;
     return Stack(
@@ -47,11 +50,7 @@ class TelaDetalheDoJogo extends StatelessWidget {
               height: 160 + topo,
               child: imagem == null
                   ? const Xadrez()
-                  : SvgPicture.asset(
-                      imagem,
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                    ),
+                  : Imagem(imagem, reserva: const Xadrez()),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -71,10 +70,10 @@ class TelaDetalheDoJogo extends StatelessWidget {
                       style: Textos.corpo.copyWith(color: Cores.textoSuave),
                     ),
                   ],
-                  if (ficha != null) ...[
+                  if (buscando || ficha?.descricao != null) ...[
                     const SizedBox(height: 10),
                     Text(
-                      ficha.descricao,
+                      ficha?.descricao ?? 'Buscando a descrição...',
                       style: Textos.corpo.copyWith(height: 1.4),
                     ),
                   ],

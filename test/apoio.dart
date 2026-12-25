@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:raccoon_games/app.dart';
 import 'package:raccoon_games/dados/estado.dart';
 import 'package:raccoon_games/dados/exemplo.dart';
+import 'package:raccoon_games/dados/repositorio.dart';
 
 Future<void> carregarFontes() async {
   final fonte = FontLoader('Gabarito');
@@ -12,9 +13,11 @@ Future<void> carregarFontes() async {
   await fonte.load();
 }
 
-/// Abre o app com os dados de exemplo em uma tela do tamanho pedido.
+/// Abre o app em uma tela do tamanho pedido, com os dados de exemplo ou com os
+/// de outro [repositorio].
 Future<EstadoDoApp> abrirApp(
   WidgetTester tester, {
+  Repositorio repositorio = const RepositorioExemplo(),
   bool jaEntrou = true,
   Size tela = const Size(390, 844),
   double letra = 1,
@@ -26,7 +29,8 @@ Future<EstadoDoApp> abrirApp(
   tester.platformDispatcher.textScaleFactorTestValue = letra;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final estado = EstadoDoApp(await const RepositorioExemplo().carregar());
+  final estado = EstadoDoApp(repositorio);
+  await estado.abrir();
   await tester.pumpWidget(
     RaccoonGames(
       estado: estado,
