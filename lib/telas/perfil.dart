@@ -7,6 +7,7 @@ import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
 import '../componentes/imagem.dart';
 import '../componentes/ligar_steam.dart';
+import '../dados/atualizacao.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
@@ -75,9 +76,10 @@ class TelaPerfil extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
               Text(
-                'Versão de teste: os avisos ainda não são enviados. Jogos '
-                'adicionados à mão e suas reviews ficam só neste celular: '
-                'ninguém mais vê, e somem se você desinstalar o app.',
+                'Versão ${Atualizador.of(context).versao}, de teste: os avisos '
+                'ainda não são enviados. Jogos adicionados à mão e suas '
+                'reviews ficam só neste celular: ninguém mais vê, e somem se '
+                'você desinstalar o app.',
                 style: Textos.pequeno,
               ),
             ],

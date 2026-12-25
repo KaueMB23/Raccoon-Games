@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../componentes/aviso_de_atualizacao.dart';
 import '../componentes/blocos.dart';
 import '../componentes/icone.dart';
 import '../dados/estado.dart';
@@ -36,30 +37,36 @@ class MolduraDasAbas extends StatelessWidget {
     },
     child: Scaffold(
       body: _Conteudo(abas: abas, aoSair: aoSair),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Cores.cartao,
-          border: Border(top: BorderSide(width: larguraContorno)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 9, 8, 8),
-            child: Row(
-              children: [
-                for (final (i, (nome, icone)) in _abas.indexed)
-                  Expanded(
-                    child: _Aba(
-                      nome: nome,
-                      icone: icone,
-                      ativa: i == abas.currentIndex,
-                      aoTocar: () => _abrir(i),
-                    ),
-                  ),
-              ],
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AvisoDeAtualizacao(),
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: Cores.cartao,
+              border: Border(top: BorderSide(width: larguraContorno)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 9, 8, 8),
+                child: Row(
+                  children: [
+                    for (final (i, (nome, icone)) in _abas.indexed)
+                      Expanded(
+                        child: _Aba(
+                          nome: nome,
+                          icone: icone,
+                          ativa: i == abas.currentIndex,
+                          aoTocar: () => _abrir(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     ),
   );

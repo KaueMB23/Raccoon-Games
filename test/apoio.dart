@@ -1,10 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:raccoon_games/app.dart';
+import 'package:raccoon_games/dados/atualizacao.dart';
 import 'package:raccoon_games/dados/estado.dart';
 import 'package:raccoon_games/dados/exemplo.dart';
 import 'package:raccoon_games/dados/gaveta.dart';
 import 'package:raccoon_games/dados/repositorio.dart';
+
+import 'github_falso.dart';
 
 Future<void> carregarFontes() async {
   final fonte = FontLoader('Gabarito');
@@ -19,6 +22,7 @@ Future<void> carregarFontes() async {
 Future<EstadoDoApp> abrirApp(
   WidgetTester tester, {
   Repositorio repositorio = const RepositorioExemplo(),
+  Atualizador? atualizador,
   Gaveta? gaveta,
   bool jaEntrou = true,
   Size tela = const Size(390, 844),
@@ -36,6 +40,7 @@ Future<EstadoDoApp> abrirApp(
   await tester.pumpWidget(
     RaccoonGames(
       estado: estado,
+      atualizador: atualizador ?? GitHubFalso().atualizador(),
       jaEntrou: jaEntrou,
       aoEntrarOuSair: aoEntrarOuSair ?? (_) {},
     ),

@@ -1,7 +1,7 @@
 name: raccoon_games
 description: "Raccoon Games: suas contas de jogos em um nível só"
 publish_to: 'none'
-version: 0.3.2+5
+version: 0.4.0+6
 
 environment:
   sdk: ^3.14.4
@@ -18,6 +18,8 @@ dependencies:
   go_router: ^18.2.1
   http: ^1.7.0
   material_ui: ^1.1.0
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.7
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
 
