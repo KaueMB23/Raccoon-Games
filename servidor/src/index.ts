@@ -24,10 +24,7 @@ export default {
 } satisfies ExportedHandler<Ambiente>;
 
 async function responder(pedido: Request, ambiente: Ambiente): Promise<Response> {
-  // Com um segredo vazio ou curto, qualquer um conseguiria forjar uma sessão.
-  if (!ambiente.CHAVE_STEAM || !(ambiente.SEGREDO_DA_SESSAO?.length >= 32)) {
-    throw new Error('Configure CHAVE_STEAM e SEGREDO_DA_SESSAO (32 letras ou mais).');
-  }
+  conferirSegredos(ambiente);
   const url = new URL(pedido.url);
   const rota = `${pedido.method} ${url.pathname}`;
   const conta = await contaDaSessao(pedido, ambiente.SEGREDO_DA_SESSAO);
@@ -55,8 +52,26 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
   return json(await lerBiblioteca(steam, conta));
 }
 
+/** Diz qual segredo falta, sem mostrar valor nenhum, para dar para corrigir. */
+function conferirSegredos({ CHAVE_STEAM, SEGREDO_DA_SESSAO }: Partial<Ambiente>) {
+  const problemas = [];
+  if (!CHAVE_STEAM) problemas.push('CHAVE_STEAM não chegou ao servidor');
+  if (!SEGREDO_DA_SESSAO) problemas.push('SEGREDO_DA_SESSAO não chegou ao servidor');
+  // Com um segredo curto, alguém poderia adivinhá-lo e forjar uma sessão.
+  else if (SEGREDO_DA_SESSAO.length < 32) problemas.push('SEGREDO_DA_SESSAO tem menos de 32 letras');
+  if (problemas.length > 0) {
+    throw new ErroDoApp(500, 'servidor_mal_configurado', `${problemas.join('; ')}.`);
+  }
+}
+
 async function limitar(ambiente: Ambiente, quem: string) {
-  const { success } = await ambiente.LIMITE.limit({ key: quem });
+  // Se o contador da Cloudflare falhar, é melhor atender sem limite do que parar.
+  const { success } = await Promise.resolve()
+    .then(() => ambiente.LIMITE.limit({ key: quem }))
+    .catch((erro: unknown) => {
+      console.error('limite de pedidos', erro);
+      return { success: true };
+    });
   if (!success) {
     throw new ErroDoApp(429, 'muitos_pedidos', 'Muitos pedidos seguidos. Espere um minuto.');
   }

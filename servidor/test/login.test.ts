@@ -100,10 +100,26 @@ test('código não vale sem o segredo do app, vencido, adulterado ou no lugar da
   assert.equal(r.status, 401);
 });
 
-test('sem segredo configurado, o servidor não atende ninguém', async () => {
-  mock.method(console, 'error', () => {});
-  for (const SEGREDO_DA_SESSAO of ['', 'curto', undefined as never]) {
-    const r = await chamar(`/steam/entrar?desafio=${desafio}`, {}, { SEGREDO_DA_SESSAO });
+test('sem os segredos, o servidor não atende ninguém e diz qual falta', async () => {
+  const entrar = (mudancas: Record<string, unknown>) =>
+    chamar(`/steam/entrar?desafio=${desafio}`, {}, mudancas);
+  const casos: [Record<string, unknown>, RegExp][] = [
+    [{ SEGREDO_DA_SESSAO: '' }, /SEGREDO_DA_SESSAO não chegou/],
+    [{ SEGREDO_DA_SESSAO: undefined }, /SEGREDO_DA_SESSAO não chegou/],
+    [{ SEGREDO_DA_SESSAO: 'curto' }, /menos de 32/],
+    [{ CHAVE_STEAM: undefined }, /CHAVE_STEAM não chegou/],
+  ];
+  for (const [mudancas, esperada] of casos) {
+    const r = await entrar(mudancas);
     assert.equal(r.status, 500);
+    const { mensagem } = (await r.json()) as { mensagem: string };
+    assert.match(mensagem, esperada);
+    assert.ok(!mensagem.includes('curto'), 'o valor do segredo não pode aparecer');
   }
+});
+
+test('falha no contador de pedidos não derruba o servidor', async () => {
+  mock.method(console, 'error', () => {});
+  const caminho = `/steam/entrar?desafio=${desafio}`;
+  assert.equal((await chamar(caminho, {}, { LIMITE: undefined })).status, 302);
 });
