@@ -11,6 +11,13 @@ vêm dela. A do Xbox fica para depois. Jogos de PlayStation e Epic são adiciona
 > **Versão de teste.** Jogos adicionados à mão e reviews somem ao fechar o app, e
 > os avisos ainda não são enviados.
 
+## Baixar
+
+[Baixar o APK mais novo](https://github.com/KaueMB23/Raccoon-Games/raw/main/apk/raccoon-games.apk)
+(versão 0.3.1, Android 7 ou mais novo). O link é sempre o mesmo, e cada versão
+instala por cima da anterior. Como o app ainda não está na Play Store, o Android
+pede permissão para instalar.
+
 ## Rodar
 
 Precisa do [Flutter](https://docs.flutter.dev/get-started/install) 3.50 ou mais
