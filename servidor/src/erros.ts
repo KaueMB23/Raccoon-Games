@@ -22,3 +22,18 @@ export const perfilPrivado = () =>
 
 export const steamForaDoAr = () =>
   new ErroDoApp(502, 'steam_fora_do_ar', 'A Steam não respondeu. Tente daqui a pouco.');
+
+export const pedidoInvalido = (mensagem: string) => new ErroDoApp(400, 'pedido_invalido', mensagem);
+
+export const naoEncontrado = () =>
+  new ErroDoApp(404, 'nao_encontrado', 'Esse endereço não existe.');
+
+export const pessoaNaoEncontrada = () =>
+  new ErroDoApp(404, 'pessoa_nao_encontrada', 'Essa pessoa não está mais no app.');
+
+export const jogosEscondidos = () =>
+  new ErroDoApp(403, 'jogos_escondidos', 'Essa pessoa não está mostrando os jogos dela.');
+
+/** O perfil é criado quando o app lê a biblioteca. */
+export const semPerfil = () =>
+  new ErroDoApp(409, 'sem_perfil', 'Seu perfil ainda não foi criado. Atualize seus jogos.');
