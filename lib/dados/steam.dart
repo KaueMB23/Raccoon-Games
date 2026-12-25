@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import 'feitos.dart';
 import 'formatos.dart';
+import 'jogos_a_mao.dart';
 import 'modelos.dart';
 import 'repositorio.dart';
 
@@ -86,18 +88,84 @@ class RepositorioSteam implements Repositorio {
   @override
   Future<Biblioteca> carregar() async {
     final [conta, desejos] = await Future.wait([
-      _ler('/biblioteca'),
-      _ler('/desejos'),
+      // Com "perfil", o servidor cria ou atualiza o que os outros veem.
+      _pedirDaConta('GET', '/biblioteca', busca: {'perfil': '1'}),
+      _pedirDaConta('GET', '/desejos'),
     ]);
     return bibliotecaDaSteam(conta as Map, desejos as List, DateTime.now());
   }
 
   @override
   Future<Detalhes?> detalhar(Jogo jogo) async => jogo.estaEm(Plataforma.steam)
-      ? detalhesDaSteam(await _ler('/jogos/${jogo.id}') as Map)
+      ? detalhesDaSteam(await _pedirDaConta('GET', '/jogos/${jogo.id}') as Map)
       : null;
 
-  Future<Object?> _ler(String caminho) async {
+  @override
+  Future<Feitos?> lerFeitos() async {
+    final {'dados': Map? dados} =
+        await _pedirDaConta('GET', '/guardado') as Map;
+    if (dados == null) return null;
+    try {
+      return Feitos.deJson(dados);
+    } on Object {
+      // Uma versão mais nova do app pode ter guardado de outro jeito.
+      throw const ErroDeDados(
+        'Não deu para ler o que está guardado na sua conta. Atualize o app.',
+      );
+    }
+  }
+
+  @override
+  Future<void> guardarFeitos(Feitos feitos) =>
+      _pedirDaConta('PUT', '/guardado', corpo: feitos.paraJson());
+
+  @override
+  Future<Circulo> amigos() async {
+    final circulo = await _pedirDaConta('GET', '/amigos') as Map;
+    return Circulo(
+      pessoas: [
+        for (final pessoa in circulo['pessoas'] as List) _pessoa(pessoa as Map),
+      ],
+      perfilPublico: circulo['publico'] as bool,
+    );
+  }
+
+  @override
+  Future<List<Pessoa>> buscarPessoas(String nome) async => [
+    for (final pessoa in await _pedirDaConta(
+      'GET',
+      '/pessoas',
+      busca: {'nome': nome},
+    ) as List)
+      _pessoa(pessoa as Map),
+  ];
+
+  @override
+  Future<Pessoa> pessoa(String id) async =>
+      _pessoa(await _pedirDaConta('GET', '/pessoas/$id') as Map);
+
+  @override
+  Future<List<Jogo>> jogosDe(String id) async =>
+      _jogosDeOutra(await _pedirDaConta('GET', '/pessoas/$id/jogos') as Map);
+
+  @override
+  Future<Pessoa> adicionarAmigo(String id) async =>
+      _pessoa(await _pedirDaConta('PUT', '/amigos/$id') as Map);
+
+  @override
+  Future<Pessoa> desfazerAmizade(String id) async =>
+      _pessoa(await _pedirDaConta('DELETE', '/amigos/$id') as Map);
+
+  @override
+  Future<void> mudarPerfilPublico(bool publico) =>
+      _pedirDaConta('PUT', '/perfil', corpo: {'publico': publico});
+
+  Future<Object?> _pedirDaConta(
+    String metodo,
+    String caminho, {
+    Map<String, String>? busca,
+    Object? corpo,
+  }) async {
     final sessao = await _sessao();
     if (sessao == null) {
       throw const ErroDeDados(
@@ -105,10 +173,12 @@ class RepositorioSteam implements Repositorio {
         MotivoDoErro.semLogin,
       );
     }
-    return _pedir(
-      http.Request('GET', _servidor.replace(path: caminho))
-        ..headers['Authorization'] = 'Bearer $sessao',
-    );
+    final pedido = http.Request(
+      metodo,
+      _servidor.replace(path: caminho, queryParameters: busca),
+    )..headers['Authorization'] = 'Bearer $sessao';
+    if (corpo != null) pedido.body = jsonEncode(corpo);
+    return _pedir(pedido);
   }
 
   Future<Object?> _pedir(http.Request pedido) async {
@@ -193,8 +263,40 @@ Detalhes detalhesDaSteam(Map jogo) => Detalhes(
   faltam: _conquistas(jogo['faltam']),
 );
 
-Jogo _jogo(Map jogo) {
-  final conquistas = _conquistas(jogo['conquistas']);
+Pessoa _pessoa(Map pessoa) => Pessoa(
+  id: pessoa['id'] as String,
+  nome: pessoa['nome'] as String,
+  foto: pessoa['foto'] as String?,
+  pontos: pessoa['pontos'] as int,
+  conquistas: pessoa['conquistas'] as int,
+  casos: pessoa['casos'] as int,
+  relacao: Relacao.values.byName(pessoa['relacao'] as String),
+  mostraJogos: pessoa['mostraJogos'] as bool,
+);
+
+/// Lê a resposta de /pessoas/{id}/jogos: os da Steam e os adicionados à mão.
+List<Jogo> _jogosDeOutra(Map resposta) {
+  final jogos = [
+    for (final jogo in resposta['jogos'] as List)
+      _jogo(jogo as Map, ganhas: jogo['ganhas'] as int),
+  ];
+  for (final aMao in resposta['aMao'] as List) {
+    final nome = aMao['nome'] as String;
+    for (final plataforma in aMao['plataformas'] as List) {
+      juntarAMao(
+        jogos,
+        nome,
+        Plataforma.values.byName(plataforma as String),
+        id: 'a-mao-$nome',
+      );
+    }
+  }
+  return jogos;
+}
+
+/// Os jogos de outra pessoa vêm só com o número de conquistas, em [ganhas].
+Jogo _jogo(Map jogo, {int? ganhas}) {
+  final conquistas = _conquistas(jogo['conquistas'] ?? const []);
   final minutos = jogo['minutos'] as int;
   return Jogo(
     id: '${jogo['id']}',
@@ -205,7 +307,7 @@ Jogo _jogo(Map jogo) {
       Edicao(
         Plataforma.steam,
         Progresso(
-          ganhas: conquistas.length,
+          ganhas: ganhas ?? conquistas.length,
           total: jogo['total'] as int,
           conquistas: conquistas,
         ),

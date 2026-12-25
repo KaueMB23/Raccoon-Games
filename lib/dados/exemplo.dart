@@ -1,10 +1,12 @@
+import 'feitos.dart';
+import 'formatos.dart';
 import 'modelos.dart';
 import 'repositorio.dart';
 
 /// Dados inventados, os mesmos do protótipo do design. Servem para os testes e
 /// para rodar o app sem servidor.
 class RepositorioExemplo implements Repositorio {
-  const RepositorioExemplo();
+  final _pessoas = {for (final pessoa in _exemplos) pessoa.id: pessoa};
 
   @override
   Future<bool> temConta() async => true;
@@ -21,7 +23,71 @@ class RepositorioExemplo implements Repositorio {
 
   @override
   Future<void> sair() async {}
+
+  @override
+  Future<Feitos?> lerFeitos() async => null;
+
+  @override
+  Future<void> guardarFeitos(Feitos feitos) async {}
+
+  @override
+  Future<Circulo> amigos() async => Circulo(
+    pessoas: [
+      for (final pessoa in _pessoas.values)
+        if (pessoa.relacao != Relacao.nenhuma) pessoa,
+    ],
+    perfilPublico: false,
+  );
+
+  @override
+  Future<List<Pessoa>> buscarPessoas(String nome) async => [
+    for (final pessoa in _pessoas.values)
+      if (paraBusca(pessoa.nome).contains(paraBusca(nome))) pessoa,
+  ];
+
+  @override
+  Future<Pessoa> pessoa(String id) async => _pessoas[id]!;
+
+  @override
+  Future<List<Jogo>> jogosDe(String id) async => _jogos.skip(1).toList();
+
+  @override
+  Future<Pessoa> adicionarAmigo(String id) async {
+    final aceitou = _pessoas[id]!.relacao == Relacao.recebido;
+    return _pessoas[id] = _pessoas[id]!.com(
+      aceitou ? Relacao.amigos : Relacao.enviado,
+      mostraJogos: aceitou,
+    );
+  }
+
+  @override
+  Future<Pessoa> desfazerAmizade(String id) async =>
+      _pessoas[id] = _pessoas[id]!.semRelacao();
+
+  @override
+  Future<void> mudarPerfilPublico(bool publico) async {}
 }
+
+const _exemplos = [
+  Pessoa(
+    id: 'bia',
+    nome: 'Bia',
+    pontos: 20100,
+    conquistas: 812,
+    casos: 9,
+    relacao: Relacao.recebido,
+  ),
+  Pessoa(
+    id: 'teo',
+    nome: 'Téo',
+    pontos: 6300,
+    conquistas: 254,
+    casos: 2,
+    relacao: Relacao.amigos,
+    mostraJogos: true,
+  ),
+  Pessoa(id: 'nina', nome: 'Nina', pontos: 14000, conquistas: 530, casos: 0),
+];
 
 String _capa(String nome) => 'assets/capas/$nome.svg';
 

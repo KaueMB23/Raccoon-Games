@@ -28,6 +28,11 @@ class MolduraDasAbas extends StatelessWidget {
   void _abrir(int i) =>
       abas.goBranch(i, initialLocation: i == abas.currentIndex);
 
+  static String? _pedido(BuildContext context) =>
+      EstadoDoApp.of(context).amizades.pedidosRecebidos.isEmpty
+      ? null
+      : 'Pedido de amizade';
+
   @override
   Widget build(BuildContext context) => PopScope(
     // O voltar do Android leva ao Início antes de fechar o app.
@@ -59,6 +64,9 @@ class MolduraDasAbas extends StatelessWidget {
                           icone: icone,
                           ativa: i == abas.currentIndex,
                           aoTocar: () => _abrir(i),
+                          aviso: icone == Icones.perfil
+                              ? _pedido(context)
+                              : null,
                         ),
                       ),
                   ],
@@ -118,6 +126,7 @@ class _Aba extends StatelessWidget {
     required this.icone,
     required this.ativa,
     required this.aoTocar,
+    this.aviso,
   });
 
   final String nome;
@@ -125,10 +134,14 @@ class _Aba extends StatelessWidget {
   final bool ativa;
   final VoidCallback aoTocar;
 
+  /// Põe um ponto dourado no ícone. O texto é lido pelo leitor de tela.
+  final String? aviso;
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: ativa,
+    hint: aviso,
     child: InkResponse(
       onTap: aoTocar,
       radius: 40,
@@ -145,7 +158,12 @@ class _Aba extends StatelessWidget {
               color: ativa ? Cores.lavanda : Cores.lavanda.withValues(alpha: 0),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icone(icone, cor: ativa ? Cores.tinta : Cores.textoSuave),
+            child: Badge(
+              isLabelVisible: aviso != null,
+              backgroundColor: Cores.dourado,
+              smallSize: 10,
+              child: Icone(icone, cor: ativa ? Cores.tinta : Cores.textoSuave),
+            ),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,

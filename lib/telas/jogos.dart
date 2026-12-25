@@ -6,6 +6,7 @@ import '../componentes/campo.dart';
 import '../componentes/com_detalhes.dart';
 import '../componentes/icone.dart';
 import '../componentes/ligar_steam.dart';
+import '../componentes/linha_do_jogo.dart';
 import '../componentes/painel_de_plataformas.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
@@ -131,7 +132,7 @@ class _TelaJogosState extends State<TelaJogos> {
               padding: const EdgeInsets.only(bottom: 12),
               sliver: SliverList.builder(
                 itemCount: jogos.length,
-                itemBuilder: (context, i) => _LinhaDoJogo(
+                itemBuilder: (context, i) => LinhaDoJogo(
                   jogos[i],
                   key: ValueKey(jogos[i].id),
                   aoTocar: () => _mostrarDescricao(context, jogos[i]),
@@ -161,79 +162,6 @@ class _TelaJogosState extends State<TelaJogos> {
       ),
     );
     if (destino != null && context.mounted) context.go(destino);
-  }
-}
-
-class _LinhaDoJogo extends StatelessWidget {
-  const _LinhaDoJogo(this.jogo, {super.key, required this.aoTocar});
-
-  final Jogo jogo;
-  final VoidCallback aoTocar;
-
-  @override
-  Widget build(BuildContext context) {
-    final progresso = jogo.edicaoPrincipal.progresso;
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: aoTocar,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: margemDaTela,
-            vertical: 9,
-          ),
-          child: Row(
-            spacing: 14,
-            children: [
-              Capa(jogo.capa, nome: jogo.nome),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(jogo.nome, style: Textos.nomeDoJogo),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        for (final edicao in jogo.minhasEdicoes)
-                          NomeDaPlataforma(edicao.plataforma),
-                        if (jogo.horas case final horas?)
-                          Text(tempoDeJogo(horas), style: Textos.pequeno),
-                      ],
-                    ),
-                    if (progresso == null)
-                      Text('Adicionado à mão', style: Textos.pequeno)
-                    else if (progresso.semConquistas)
-                      Text('Sem conquistas', style: Textos.pequeno)
-                    else
-                      Row(
-                        spacing: 10,
-                        children: [
-                          Expanded(child: Barra(progresso.fracao)),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 42),
-                            child: Text(
-                              '${progresso.ganhas}/${progresso.total}',
-                              semanticsLabel:
-                                  '${progresso.ganhas} de ${progresso.total} '
-                                  'conquistas',
-                              textAlign: TextAlign.right,
-                              style: Textos.pequeno.copyWith(
-                                color: Cores.texto,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

@@ -1,4 +1,5 @@
 import { ErroDoApp, perfilPrivado } from './erros.ts';
+import type { Resumo } from './pessoas.ts';
 import { LIMITE_POR_JOGO, PONTOS, raridadeDe, somar, type Raridade } from './raridade.ts';
 import {
   imagem,
@@ -24,30 +25,15 @@ export async function lerBiblioteca(steam: Steam, conta: string) {
   const [perfil, jogos] = await Promise.all([steam.perfil(conta), steam.jogos(conta)]);
   if (!perfil || !jogos) throw perfilPrivado();
 
-  const comConquistas = jogos.filter((j) => j.has_community_visible_stats).map((j) => j.appid);
-  const [ganhas, loja, abertos] = await Promise.all([
-    steam.conquistasGanhas(conta, comConquistas),
-    steam.itensDaLoja(jogos.map((j) => j.appid), { include_assets: true }),
+  const [comProgresso, abertos] = await Promise.all([
+    lerProgresso(steam, conta, jogos),
     ultimosAbertos(steam, conta, jogos),
   ]);
-
-  const progresso = new Map(
-    ganhas.map((jogo) => [
-      jogo.appid,
-      {
-        total: jogo.total_achievements ?? 0,
-        conquistas: (jogo.achievements ?? []).map((c): Conquista => ({
-          nome: c.name,
-          raridade: raridadeDe(Number(c.player_percent_unlocked)),
-        })),
-      },
-    ]),
-  );
 
   const conquistasPorRaridade = { ultraRara: 0, rara: 0, incomum: 0, comum: 0 };
   let pontos = 0;
   let pontosAcimaDoLimite = 0;
-  for (const { conquistas } of progresso.values()) {
+  for (const { conquistas } of comProgresso) {
     for (const { raridade } of conquistas) conquistasPorRaridade[raridade]++;
     const doJogo = somar(conquistas);
     pontos += Math.min(doJogo, LIMITE_POR_JOGO);
@@ -61,21 +47,58 @@ export async function lerBiblioteca(steam: Steam, conta: string) {
     conquistasPorRaridade,
     recentes: ultimasGanhas(abertos),
     cacadas: abertos.flatMap((jogo) => cacadaEm(jogo) ?? []),
-    jogos: jogos
-      .toSorted((a, b) => (b.rtime_last_played ?? 0) - (a.rtime_last_played ?? 0))
-      .map((jogo) => {
-        const { total = 0, conquistas = [] } = progresso.get(jogo.appid) ?? {};
-        return {
-          id: jogo.appid,
-          nome: jogo.name,
-          minutos: jogo.playtime_forever,
-          capa: capaDe(loja.get(jogo.appid)),
-          total,
-          conquistas,
-        };
-      }),
+    jogos: comProgresso,
   };
 }
+
+/** Os jogos de outra pessoa, com quantas conquistas ela tem em cada um. */
+export async function lerJogosDe(steam: Steam, conta: string) {
+  const jogos = await steam.jogos(conta);
+  if (!jogos) throw perfilPrivado();
+  return (await lerProgresso(steam, conta, jogos)).map(({ conquistas, ...jogo }) => ({
+    ...jogo,
+    ganhas: conquistas.length,
+  }));
+}
+
+/** Junta a capa e as conquistas ganhas, do último jogo aberto ao mais antigo. */
+async function lerProgresso(steam: Steam, conta: string, jogos: JogoDaConta[]) {
+  const comConquistas = jogos.filter((j) => j.has_community_visible_stats).map((j) => j.appid);
+  const [ganhas, loja] = await Promise.all([
+    steam.conquistasGanhas(conta, comConquistas),
+    steam.itensDaLoja(jogos.map((j) => j.appid), { include_assets: true }),
+  ]);
+  const progresso = new Map(ganhas.map((jogo) => [jogo.appid, jogo]));
+  return jogos
+    .toSorted((a, b) => (b.rtime_last_played ?? 0) - (a.rtime_last_played ?? 0))
+    .map((jogo) => {
+      const { total_achievements = 0, achievements = [] } = progresso.get(jogo.appid) ?? {};
+      return {
+        id: jogo.appid,
+        nome: jogo.name,
+        minutos: jogo.playtime_forever,
+        capa: capaDe(loja.get(jogo.appid)),
+        total: total_achievements,
+        conquistas: achievements.map((c): Conquista => ({
+          nome: c.name,
+          raridade: raridadeDe(Number(c.player_percent_unlocked)),
+        })),
+      };
+    });
+}
+
+/** A parte da biblioteca que todo mundo vê. */
+export const resumoDe = ({
+  perfil,
+  pontos,
+  conquistasPorRaridade,
+  jogos,
+}: Awaited<ReturnType<typeof lerBiblioteca>>): Resumo => ({
+  ...perfil,
+  pontos,
+  conquistas: Object.values(conquistasPorRaridade).reduce((soma, n) => soma + n, 0),
+  casos: jogos.filter((j) => j.total > 0 && j.conquistas.length >= j.total).length,
+});
 
 type JogoAberto = { id: number; nome: string } & Awaited<ReturnType<typeof conquistasDe>>;
 

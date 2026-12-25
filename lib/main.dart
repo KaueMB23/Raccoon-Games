@@ -21,7 +21,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferencias = SharedPreferencesAsync();
   final estado = _servidor.isEmpty
-      ? EstadoDoApp(const RepositorioExemplo())
+      ? EstadoDoApp(RepositorioExemplo())
       : EstadoDoApp(
           RepositorioSteam(Uri.parse(_servidor), abrirPagina: _abrirPagina),
           gaveta: Gaveta(preferencias),

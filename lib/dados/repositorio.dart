@@ -1,3 +1,4 @@
+import 'feitos.dart';
 import 'modelos.dart';
 
 /// De onde vêm os dados do app: as contas de verdade (steam.dart) ou o exemplo
@@ -18,6 +19,19 @@ abstract interface class Repositorio {
 
   /// Esquece a conta ligada.
   Future<void> sair();
+
+  /// O que a pessoa fez no app e está guardado na conta dela. Nulo se nunca foi
+  /// guardado.
+  Future<Feitos?> lerFeitos();
+  Future<void> guardarFeitos(Feitos feitos);
+
+  Future<Circulo> amigos();
+  Future<List<Pessoa>> buscarPessoas(String nome);
+  Future<Pessoa> pessoa(String id);
+  Future<List<Jogo>> jogosDe(String id);
+  Future<Pessoa> adicionarAmigo(String id);
+  Future<Pessoa> desfazerAmizade(String id);
+  Future<void> mudarPerfilPublico(bool publico);
 }
 
 enum MotivoDoErro {

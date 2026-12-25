@@ -1,12 +1,12 @@
 # Servidor do Raccoon Games
 
-Fica entre o app e a Steam. Existe porque a chave da Steam não pode ir dentro do
-aplicativo. Roda no [Cloudflare Workers](https://developers.cloudflare.com/workers/).
+Fica entre o app e a Steam, porque a chave da Steam não pode ir dentro do
+aplicativo. Também guarda quem usa o app, as amizades e uma cópia do que cada um
+fez nele. Roda no [Cloudflare Workers](https://developers.cloudflare.com/workers/).
 
-Ele não tem banco de dados: lê a Steam na hora, responde ao app e não guarda
-nada da pessoa. A senha dela nunca passa por aqui, só pela página da Steam. O
-registro de cada pedido na Cloudflare, que levaria o IP e a conta Steam, fica
-desligado em `wrangler.jsonc`; só os erros são registrados.
+A conta no app é a da Steam. A senha dela nunca passa por aqui, só pela página da
+Steam. O registro de cada pedido na Cloudflare, que levaria o IP e a conta Steam,
+fica desligado em `wrangler.jsonc`; só os erros são registrados.
 
 ## O que ele responde
 
@@ -18,18 +18,47 @@ desligado em `wrangler.jsonc`; só os erros são registrados.
 | `GET /biblioteca` | Perfil, jogos, conquistas ganhas com raridade, pontos do nível e as próximas caçadas |
 | `GET /desejos` | Lista de desejos com preço em reais (centavos) e link da loja |
 | `GET /jogos/{id}` | Descrição do jogo, conquistas ganhas e as que faltam |
+| `GET /pessoas?nome=` | Até 20 pessoas com esse pedaço no nome, sem ligar para acentos |
+| `GET /pessoas/{id}` | O perfil de uma pessoa |
+| `GET /pessoas/{id}/jogos` | Os jogos dela, com o progresso em cada um |
+| `GET /amigos` | Amigos, pedidos recebidos e enviados, e se o próprio perfil é público |
+| `PUT /amigos/{id}` | Pede amizade. Se a outra pessoa já tinha pedido, aceita |
+| `DELETE /amigos/{id}` | Desfaz a amizade, recusa o pedido ou cancela o que enviou |
+| `PUT /perfil` | Recebe `{ publico }` |
+| `GET /guardado` | Devolve em `{ dados }` a cópia do que a pessoa fez no app |
+| `PUT /guardado` | Troca essa cópia inteira pelo que vier no corpo |
 
 Cada jogo soma no máximo 3.000 pontos. O que passar disso fica fora de `pontos` e
 vem em `pontosAcimaDoLimite`. Em `cacadas`, para os últimos jogos abertos, vêm até
 três conquistas que mais compensam tentar: as que valem mais pontos entre as que
 bastante gente já ganhou.
 
-Os três últimos pedem o cabeçalho `Authorization: Bearer {sessao}` e só mostram a
-conta de quem entrou. Erros vêm como `{ erro, mensagem }`. Os que o app precisa
-tratar são `sem_login`, `perfil_privado`, `steam_fora_do_ar` e `muitos_pedidos`.
+Tudo depois de `/steam/sessao` pede o cabeçalho `Authorization: Bearer {sessao}`, e
+é dele que sai quem está pedindo. Erros vêm como `{ erro, mensagem }`. Os que o app
+precisa tratar são `sem_login`, `perfil_privado`, `steam_fora_do_ar` e
+`muitos_pedidos`.
 
 A lista de desejos vem vazia também quando o perfil é privado: a Steam não avisa
 a diferença.
+
+## O que fica guardado
+
+O banco é um [Durable Object](https://developers.cloudflare.com/durable-objects/)
+com SQLite, em `src/pessoas.ts`. Ele nasce sozinho na publicação e não precisa de
+nada no painel.
+
+- **Pessoas**: número da conta Steam, nome, foto, pontos, quantas conquistas e
+  quantos jogos completos. São salvos quando o app pede `/biblioteca?perfil=1`.
+- **Amizades** e pedidos.
+- **Guardados**: os jogos adicionados à mão e as reviews, como o app mandou.
+
+Todo mundo que entrou vê nome, foto, pontos, conquistas e jogos completos dos
+outros. A lista de jogos só aparece para amigos ou se a pessoa deixar o perfil
+público, e é lida da Steam na hora. O número da conta Steam não sai para ninguém:
+cada pessoa tem um `id` sorteado.
+
+Para mudar as tabelas, lembre que elas já existem com dados: `CREATE TABLE IF NOT
+EXISTS` não altera a que já está lá.
 
 ## Login no app
 

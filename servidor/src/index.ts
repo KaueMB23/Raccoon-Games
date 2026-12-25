@@ -1,15 +1,33 @@
-import { lerBiblioteca, lerDesejos, lerJogo } from './biblioteca.ts';
-import { ErroDoApp, semLogin } from './erros.ts';
+import { lerBiblioteca, lerDesejos, lerJogo, lerJogosDe, resumoDe } from './biblioteca.ts';
+import {
+  ErroDoApp,
+  jogosEscondidos,
+  naoEncontrado,
+  pedidoInvalido,
+  pessoaNaoEncontrada,
+  semLogin,
+  semPerfil,
+} from './erros.ts';
+import { jogosAMao } from './guardado.ts';
 import { abrirSessao, contaDaSessao, enderecoDeEntrada, voltarParaOApp } from './login.ts';
+import { paraBusca, type Pessoas } from './pessoas.ts';
 import { Steam } from './steam.ts';
 
-/** Em letras. O maior pedido do app hoje, o do login, não passa de 500. */
+export { Pessoas } from './pessoas.ts';
+
+/** Em letras. O pedido do login, o maior depois da cópia, não passa de 500. */
 const LIMITE_DO_CORPO = 10_000;
+
+/** A cópia do que a pessoa fez no app. Dá para guardar milhares de reviews. */
+const LIMITE_DA_COPIA = 1_000_000;
+
+const LETRAS_DA_BUSCA = 2;
 
 export interface Ambiente {
   CHAVE_STEAM: string;
   SEGREDO_DA_SESSAO: string;
   LIMITE: RateLimit;
+  PESSOAS: DurableObjectNamespace<Pessoas>;
 }
 
 export default {
@@ -42,27 +60,110 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
       return json(await abrirSessao(await lerCorpo(pedido), ambiente.SEGREDO_DA_SESSAO));
   }
 
-  const appid = /^GET \/jogos\/(\d{1,10})$/.exec(rota)?.[1];
-  if (rota !== 'GET /biblioteca' && rota !== 'GET /desejos' && !appid) {
-    throw new ErroDoApp(404, 'nao_encontrado', 'Esse endereço não existe.');
-  }
+  const [, area = '', id = '', dentro = ''] =
+    /^(\/[a-z]+)(?:\/([\w-]{1,40})(\/[a-z]+)?)?$/.exec(url.pathname) ?? [];
+  const responderA = ROTAS[`${pedido.method} ${area}${id && '/{id}'}${dentro}`];
+  if (!responderA) throw naoEncontrado();
   if (!conta) throw semLogin();
-  const steam = new Steam(ambiente.CHAVE_STEAM);
-  if (appid) return json(await lerJogo(steam, conta, Number(appid)));
-  if (rota === 'GET /desejos') return json(await lerDesejos(steam, conta));
-  return json(await lerBiblioteca(steam, conta));
+  return json(
+    await responderA({
+      conta,
+      id,
+      busca: url.searchParams,
+      corpo: (limite) => lerCorpo(pedido, limite),
+      steam: new Steam(ambiente.CHAVE_STEAM),
+      pessoas: ambiente.PESSOAS.getByName('todas'),
+    }),
+  );
 }
 
+interface PedidoDaConta {
+  conta: string;
+  /** O jogo ou a pessoa do endereço. Vazio nos que não têm. */
+  id: string;
+  busca: URLSearchParams;
+  corpo: (limite?: number) => Promise<Record<string, unknown> | null>;
+  steam: Steam;
+  pessoas: DurableObjectStub<Pessoas>;
+}
+
+/** Os endereços que só atendem quem entrou, cada um com os dados da conta dele. */
+const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
+  'GET /biblioteca': async ({ conta, busca, steam, pessoas }) => {
+    const biblioteca = await lerBiblioteca(steam, conta);
+    // Versões até a 0.4.1 não avisam que o perfil aparece para os outros, então
+    // só é salvo o de quem pede.
+    if (busca.has('perfil')) {
+      // Sem isto a pessoa fica sem amigos, mas continua vendo os jogos.
+      await pessoas
+        .salvar(conta, resumoDe(biblioteca))
+        .catch((erro: unknown) => console.error('salvar perfil', erro));
+    }
+    return biblioteca;
+  },
+  'GET /desejos': ({ conta, steam }) => lerDesejos(steam, conta),
+  'GET /jogos/{id}': ({ conta, id, steam }) => {
+    if (!/^\d{1,10}$/.test(id)) throw naoEncontrado();
+    return lerJogo(steam, conta, Number(id));
+  },
+
+  'GET /amigos': async ({ conta, pessoas }) => (await pessoas.amigos(conta)) ?? falhar(semPerfil),
+  'PUT /amigos/{id}': async ({ conta, id, pessoas }) =>
+    (await pessoas.adicionar(conta, id)) ?? falhar(pessoaNaoEncontrada),
+  'DELETE /amigos/{id}': async ({ conta, id, pessoas }) =>
+    (await pessoas.desfazer(conta, id)) ?? falhar(pessoaNaoEncontrada),
+  'GET /pessoas': async ({ conta, busca, pessoas }) => {
+    const nome = busca.get('nome') ?? '';
+    if (paraBusca(nome).length < LETRAS_DA_BUSCA) {
+      throw pedidoInvalido(`Escreva pelo menos ${LETRAS_DA_BUSCA} letras do nome.`);
+    }
+    return pessoas.buscar(conta, nome);
+  },
+  'GET /pessoas/{id}': async ({ conta, id, pessoas }) =>
+    (await pessoas.pessoa(conta, id)) ?? falhar(pessoaNaoEncontrada),
+  'GET /pessoas/{id}/jogos': async ({ conta, id, steam, pessoas }) => {
+    const origem = (await pessoas.origemDosJogos(conta, id)) ?? falhar(jogosEscondidos);
+    return {
+      jogos: await lerJogosDe(steam, origem.steam).catch((erro: unknown) => {
+        // A mensagem de sempre ensina a pessoa a abrir o próprio perfil.
+        throw erro instanceof ErroDoApp && erro.codigo === 'perfil_privado' ? jogosEscondidos() : erro;
+      }),
+      aMao: jogosAMao(origem.guardado),
+    };
+  },
+  'PUT /perfil': async ({ conta, corpo, pessoas }) => {
+    const publico = (await corpo())?.publico;
+    if (typeof publico !== 'boolean') throw pedidoInvalido('Diga se o perfil é público.');
+    return (await pessoas.publicar(conta, publico)) ? { publico } : falhar(semPerfil);
+  },
+
+  'GET /guardado': async ({ conta, pessoas }) => ({
+    dados: JSON.parse((await pessoas.guardado(conta)) ?? 'null'),
+  }),
+  'PUT /guardado': async ({ conta, corpo, pessoas }) => {
+    const dados = await corpo(LIMITE_DA_COPIA);
+    if (!dados) throw pedidoInvalido('Não deu para ler o que o app mandou.');
+    return (await pessoas.guardar(conta, JSON.stringify(dados))) ? {} : falhar(semPerfil);
+  },
+};
+
+const falhar = (erro: () => ErroDoApp): never => {
+  throw erro();
+};
+
 /**
- * O objeto JSON que o app mandou, ou nulo se não for um. Para de ler no limite,
+ * O objeto JSON que o app mandou, ou nulo se não for um. Para de ler no `limite`,
  * para um pedido gigante não ocupar a memória do servidor.
  */
-async function lerCorpo(pedido: Request): Promise<Record<string, unknown> | null> {
+async function lerCorpo(
+  pedido: Request,
+  limite = LIMITE_DO_CORPO,
+): Promise<Record<string, unknown> | null> {
   const leitor = pedido.body?.pipeThrough(new TextDecoderStream()).getReader();
   let texto = '';
   for (let parte = await leitor?.read(); parte && !parte.done; parte = await leitor?.read()) {
     texto += parte.value;
-    if (texto.length > LIMITE_DO_CORPO) {
+    if (texto.length > limite) {
       await leitor?.cancel();
       throw new ErroDoApp(413, 'pedido_grande', 'O pedido passou do tamanho permitido.');
     }

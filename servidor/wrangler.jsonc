@@ -16,5 +16,12 @@
       "namespace_id": "1001",
       "simple": { "limit": 30, "period": 60 }
     }
-  ]
+  ],
+  // O banco de dados: src/pessoas.ts. Não tirar nem renomear, senão os dados se perdem.
+  "durable_objects": {
+    "bindings": [{ "name": "PESSOAS", "class_name": "Pessoas" }]
+  },
+  "exports": {
+    "Pessoas": { "type": "durable-object", "storage": "sqlite" }
+  }
 }

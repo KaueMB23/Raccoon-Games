@@ -30,6 +30,33 @@ class ServidorFalso {
   bool loginRecusado = false;
   String? _desafio;
 
+  /// O que a pessoa fez no app, guardado na conta dela.
+  Map? guardado;
+  bool perfilPublico = false;
+
+  /// As outras pessoas, cada uma com a relação que tem com a do celular.
+  final pessoas = [
+    _pessoa('bia', 'Bia', pontos: 20100, relacao: 'recebido'),
+    _pessoa('nina', 'Nina', pontos: 100),
+    _pessoa('leo', 'Leo', pontos: 0, relacao: 'amigos'),
+  ];
+
+  static Map<String, Object?> _pessoa(
+    String id,
+    String nome, {
+    required int pontos,
+    String relacao = 'nenhuma',
+  }) => {
+    'id': id,
+    'nome': nome,
+    'foto': null,
+    'pontos': pontos,
+    'conquistas': 12,
+    'casos': 1,
+    'relacao': relacao,
+    'mostraJogos': relacao == 'amigos',
+  };
+
   final conta = <String, Object?>{
     'perfil': {'nome': 'Téo Teste', 'foto': null},
     'pontos': 245,
@@ -148,6 +175,7 @@ class ServidorFalso {
     if (pedido.headers['Authorization'] != 'Bearer $_sessao') {
       return _json({'erro': 'sem_login', 'mensagem': 'Entre de novo.'}, 401);
     }
+    if (_daPessoa(pedido) case final resposta?) return resposta;
     return switch (caminho) {
       '/biblioteca' => _json(conta),
       '/desejos' => _json(desejos),
@@ -180,6 +208,76 @@ class ServidorFalso {
       }),
       _ => _json({'erro': 'jogo_nao_encontrado', 'mensagem': 'Não há.'}, 404),
     };
+  }
+
+  /// Perfis, amizades e a cópia do que a pessoa fez no app.
+  http.Response? _daPessoa(http.Request pedido) {
+    final corpo = pedido.body.isEmpty ? null : jsonDecode(pedido.body) as Map;
+    final partes = pedido.url.pathSegments;
+    final pessoa = partes.length < 2
+        ? null
+        : pessoas.where((p) => p['id'] == partes[1]).firstOrNull;
+    void mudar(String relacao) => pessoa!
+      ..['relacao'] = relacao
+      ..['mostraJogos'] = relacao == 'amigos';
+    switch ((pedido.method, partes.first)) {
+      case ('GET', 'guardado'):
+        return _json({'dados': guardado});
+      case ('PUT', 'guardado'):
+        guardado = corpo;
+        return _json({});
+      case ('PUT', 'perfil'):
+        perfilPublico = corpo!['publico'] as bool;
+        return _json(corpo);
+      case ('GET', 'amigos'):
+        return _json({
+          'publico': perfilPublico,
+          'pessoas': [
+            for (final pessoa in pessoas)
+              if (pessoa['relacao'] != 'nenhuma') pessoa,
+          ],
+        });
+      case ('GET', 'pessoas') when partes.length == 1:
+        final nome = pedido.url.queryParameters['nome']!.toLowerCase();
+        return _json([
+          for (final pessoa in pessoas)
+            if ('${pessoa['nome']}'.toLowerCase().contains(nome)) pessoa,
+        ]);
+      case ('GET', 'pessoas') when partes.length == 3:
+        return _json({
+          'jogos': [
+            {
+              'id': 10,
+              'nome': 'Gato Quântico',
+              'minutos': 600,
+              'capa': null,
+              'total': 5,
+              'ganhas': 2,
+            },
+          ],
+          'aMao': [
+            {
+              'nome': 'gato quântico',
+              'plataformas': ['epic'],
+            },
+            {
+              'nome': 'Só na Epic',
+              'plataformas': ['epic'],
+            },
+          ],
+        });
+      case ('PUT', 'amigos'):
+        mudar(pessoa!['relacao'] == 'recebido' ? 'amigos' : 'enviado');
+      case ('DELETE', 'amigos'):
+        mudar('nenhuma');
+      case ('GET', 'pessoas'):
+        break;
+      default:
+        return null;
+    }
+    return pessoa == null
+        ? _json({'erro': 'pessoa_nao_encontrada', 'mensagem': 'Sumiu.'}, 404)
+        : _json(pessoa);
   }
 
   static http.Response _json(Object? dados, [int status = 200]) =>
