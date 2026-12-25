@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
 import '../componentes/icone.dart';
+import '../componentes/rank.dart';
 import '../componentes/tela_com_voltar.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
@@ -36,6 +37,8 @@ class TelaMeuNivel extends StatelessWidget {
             '${milhar(perfil.pontos)} pontos somando '
                 '${varias.map((p) => p.nome).join(' e ')}',
         }, style: Textos.corpo.copyWith(fontSize: 17, color: Cores.textoSuave)),
+        const SizedBox(height: 12),
+        CartaoDosRanks(nivel.rank),
         if (perfil.pontos > 0) ...[
           const SizedBox(height: 12),
           Cartao(

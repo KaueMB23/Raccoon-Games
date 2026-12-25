@@ -17,6 +17,8 @@ enum Icones {
   avancar('go'),
   fechar('x'),
   buscar('search'),
+  filtro('filtro'),
+  ordem('ordem'),
   cadeado('lock'),
   certo('check'),
   denunciar('flag'),

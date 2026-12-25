@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../componentes/blocos.dart';
 import '../componentes/campo.dart';
 import '../componentes/com_detalhes.dart';
+import '../componentes/escolha.dart';
 import '../componentes/icone.dart';
 import '../componentes/ligar_steam.dart';
 import '../componentes/linha_do_jogo.dart';
@@ -11,6 +12,7 @@ import '../componentes/painel_de_plataformas.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
+import '../dados/ordens.dart';
 import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
@@ -25,18 +27,21 @@ class TelaJogos extends StatefulWidget {
 class _TelaJogosState extends State<TelaJogos> {
   /// Nula mostra os jogos de todas as contas.
   Plataforma? _conta;
+  SituacaoDoJogo _situacao = SituacaoDoJogo.todos;
+  OrdemDosJogos _ordem = OrdemDosJogos.recentes;
   String _busca = '';
 
   @override
   Widget build(BuildContext context) {
     final estado = EstadoDoApp.of(context);
     final busca = paraBusca(_busca);
-    final jogos = [
+    final jogos = _ordem.aplicar([
       for (final jogo in estado.jogos)
         if ((_conta == null || jogo.estaEm(_conta!)) &&
+            _situacao.vale(jogo) &&
             paraBusca(jogo.nome).contains(busca))
           jogo,
-    ];
+    ]);
     return SafeArea(
       bottom: false,
       child: CustomScrollView(
@@ -100,6 +105,38 @@ class _TelaJogosState extends State<TelaJogos> {
               ),
             ),
           ),
+          if (estado.jogos.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  margemDaTela,
+                  0,
+                  margemDaTela,
+                  12,
+                ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    Escolha(
+                      titulo: 'Mostrar',
+                      icone: Icones.filtro,
+                      opcoes: SituacaoDoJogo.values,
+                      atual: _situacao,
+                      acesa: _situacao != SituacaoDoJogo.todos,
+                      aoEscolher: (s) => setState(() => _situacao = s),
+                    ),
+                    Escolha(
+                      titulo: 'Ordenar por',
+                      icone: Icones.ordem,
+                      opcoes: OrdemDosJogos.values,
+                      atual: _ordem,
+                      aoEscolher: (o) => setState(() => _ordem = o),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (!estado.temConta)
             const SliverToBoxAdapter(
               child: Padding(
@@ -118,10 +155,12 @@ class _TelaJogosState extends State<TelaJogos> {
                   vertical: 40,
                 ),
                 child: Text(
-                  busca.isEmpty
-                      ? 'Nenhum jogo aqui ainda.'
-                      : 'Nenhum jogo com esse nome aqui. Tente outra conta ou '
-                            'outra busca.',
+                  busca.isNotEmpty
+                      ? 'Nenhum jogo com esse nome aqui. Tente outro filtro ou '
+                            'outra busca.'
+                      : _situacao != SituacaoDoJogo.todos
+                      ? 'Nenhum jogo aqui com esse filtro.'
+                      : 'Nenhum jogo aqui ainda.',
                   textAlign: TextAlign.center,
                   style: Textos.corpo.copyWith(color: Cores.textoSuave),
                 ),
