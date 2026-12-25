@@ -132,6 +132,9 @@ Sem os dois primeiros segredos, o servidor responde erro 500 a tudo e diz qual d
 
 - A Steam permite 100 mil consultas por dia. Abrir a biblioteca gasta 14 em uma
   conta de até 200 jogos, mais 2 a cada 200 jogos. Publicar reviews gasta 3.
+- Para os avisos, cada celular confere a conta umas 8 vezes por dia com o app
+  fechado, a 16 consultas por vez: 128 por dia. As 100 mil dão para uns 780
+  celulares. É o primeiro limite que o app encontra se crescer.
 - O plano grátis da Cloudflare dá 10 ms de processamento por pedido. Uma conta de
   152 jogos gastou uns 5 ms no computador de teste, então contas bem maiores
   podem precisar do plano pago.
