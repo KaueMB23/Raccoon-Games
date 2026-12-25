@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../componentes/blocos.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
+import '../componentes/imagem.dart';
 import '../dados/estado.dart';
+import '../dados/formatos.dart';
 import '../dados/modelos.dart';
 import '../rotas.dart';
 import '../tema/cores.dart';
@@ -131,7 +133,7 @@ class _CartaoDaReview extends StatelessWidget {
                         NomeDaPlataforma(review.plataforma, cor: suave),
                         if (review.horas case final horas?)
                           Text(
-                            '$horas h',
+                            tempoDeJogo(horas),
                             style: Textos.pequeno.copyWith(color: suave),
                           ),
                       ],
@@ -195,10 +197,7 @@ class _Autor extends StatelessWidget {
             shape: BoxShape.circle,
             color: _cor,
             image: review.minha
-                ? const DecorationImage(
-                    image: AssetImage('assets/mascote/avatar.webp'),
-                    fit: BoxFit.cover,
-                  )
+                ? fotoDoPerfil(EstadoDoApp.of(context).perfil)
                 : null,
             border: Border.all(
               width: larguraContorno,

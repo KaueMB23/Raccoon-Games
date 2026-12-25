@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../componentes/blocos.dart';
 import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
+import '../componentes/ligar_steam.dart';
 import '../componentes/mascote.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
@@ -34,13 +35,21 @@ class TelaInicio extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!estado.temConta) ...[
+                const ConviteDaSteam(
+                  'Suas conquistas viram pontos, e os pontos fazem você subir '
+                  'de nível.',
+                ),
+                const SizedBox(height: 20),
+              ],
               if (quase != null) ...[
                 Text('Quase completo', style: Textos.secao),
                 const SizedBox(height: 10),
                 _QuaseCompleto(quase),
                 const SizedBox(height: 20),
               ],
-              Text('Conquistas recentes', style: Textos.secao),
+              if (estado.recentes.isNotEmpty)
+                Text('Conquistas recentes', style: Textos.secao),
               ComDivisorias(
                 children: [
                   for (final recente in estado.recentes)

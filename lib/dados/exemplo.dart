@@ -1,12 +1,26 @@
 import 'modelos.dart';
 import 'repositorio.dart';
 
-/// Dados inventados, os mesmos do protótipo do design.
+/// Dados inventados, os mesmos do protótipo do design. Servem para os testes e
+/// para rodar o app sem servidor.
 class RepositorioExemplo implements Repositorio {
   const RepositorioExemplo();
 
   @override
+  Future<bool> temConta() async => true;
+
+  @override
   Future<Biblioteca> carregar() async => _biblioteca;
+
+  /// O exemplo já traz tudo na lista.
+  @override
+  Future<Detalhes?> detalhar(Jogo jogo) async => null;
+
+  @override
+  Future<bool> entrarNaSteam() async => true;
+
+  @override
+  Future<void> sair() async {}
 }
 
 String _capa(String nome) => 'assets/capas/$nome.svg';
@@ -29,6 +43,7 @@ final _jogos = [
   Jogo(
     id: 'noite-no-beco',
     nome: 'Noite no Beco',
+    edicoesCompletas: true,
     ficha: const Ficha(
       genero: 'Aventura furtiva',
       ano: 2024,
@@ -94,6 +109,7 @@ final _jogos = [
   Jogo(
     id: 'kart-do-mangue',
     nome: 'Kart do Mangue',
+    edicoesCompletas: true,
     ficha: const Ficha(
       genero: 'Corrida',
       ano: 2023,
@@ -124,6 +140,7 @@ final _jogos = [
   Jogo(
     id: 'ultima-orbita',
     nome: 'Última Órbita',
+    edicoesCompletas: true,
     ficha: const Ficha(
       genero: 'Estratégia espacial',
       ano: 2022,
@@ -140,6 +157,7 @@ final _jogos = [
   Jogo(
     id: 'vale-de-sal',
     nome: 'Vale de Sal',
+    edicoesCompletas: true,
     ficha: const Ficha(
       genero: 'Exploração',
       ano: 2025,
@@ -158,6 +176,7 @@ final _jogos = [
   Jogo(
     id: 'torre-nove',
     nome: 'Torre Nove',
+    edicoesCompletas: true,
     ficha: const Ficha(
       genero: 'Terror e enigmas',
       ano: 2021,
@@ -186,6 +205,7 @@ final _jogos = [
   Jogo(
     id: 'ferrugem',
     nome: 'Ferrugem',
+    edicoesCompletas: true,
     ficha: const Ficha(
       genero: 'Ação e plataforma',
       ano: 2020,
@@ -314,10 +334,6 @@ final _biblioteca = Biblioteca(
   ],
   contas: const [
     ContaLigada(Plataforma.steam, 'Atualizada há 5 minutos'),
-    ContaLigada(
-      Plataforma.xbox,
-      'Acesso vencido, pontos salvos',
-      vencida: true,
-    ),
+    ContaLigada(Plataforma.xbox, 'Atualizada há 2 horas'),
   ],
 );

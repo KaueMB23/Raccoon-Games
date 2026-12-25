@@ -12,14 +12,9 @@ void main() {
     bool? entrou;
     await abrirApp(tester, jaEntrou: false, aoEntrarOuSair: (v) => entrou = v);
     expect(find.text('Todas as suas contas, um nível só'), findsOneWidget);
-    // Só Steam e Xbox têm ligação.
-    expect(find.text('Conectar'), findsNWidgets(2));
-
-    await tester.tap(find.text('Conectar').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Conectada'), findsOneWidget);
-
-    await tester.tap(find.text('Continuar'));
+    // Por enquanto só a Steam tem ligação.
+    expect(find.text('Em breve'), findsOneWidget);
+    await tester.tap(find.text('Conectar'));
     await tester.pumpAndSettle();
     expect(entrou, isTrue);
     expect(find.text('Quase completo'), findsOneWidget);
@@ -208,24 +203,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Obra-prima'), findsOneWidget);
     expect(find.textContaining('nunca cansa'), findsOneWidget);
-  });
-
-  testWidgets('reconectar uma conta vencida e sair do app', (tester) async {
-    bool? entrou;
-    await abrirApp(tester, aoEntrarOuSair: (v) => entrou = v);
-    await abrirAba(tester, 'Perfil');
-    await tester.tap(find.text('Reconectar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Atualizada agora'), findsOneWidget);
-    expect(find.text('Reconectar'), findsNothing);
-
-    await tester.pumpAndSettle(const Duration(seconds: 5));
-    await tester.ensureVisible(find.text('Sair do app'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sair do app'));
-    await tester.pumpAndSettle();
-    expect(entrou, isFalse);
-    expect(find.text('Conectar depois'), findsOneWidget);
   });
 
   // Qualquer texto que não caiba vira erro de overflow e derruba o teste.

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../componentes/blocos.dart';
 import '../componentes/icone.dart';
+import '../componentes/ligar_steam.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
@@ -21,8 +21,9 @@ class _TelaDesejosState extends State<TelaDesejos> {
 
   @override
   Widget build(BuildContext context) {
+    final estado = EstadoDoApp.of(context);
     final desejos = [
-      for (final desejo in EstadoDoApp.of(context).desejos)
+      for (final desejo in estado.desejos)
         if (!_soPromocao || desejo.emPromocao) desejo,
     ];
     return SafeArea(
@@ -54,6 +55,22 @@ class _TelaDesejosState extends State<TelaDesejos> {
             ],
           ),
           const SizedBox(height: 14),
+          if (!estado.temConta)
+            const ConviteDaSteam(
+              'Sua lista de desejos aparece aqui, com o preço e o botão que '
+              'abre a loja.',
+            )
+          else if (desejos.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Text(
+                estado.desejos.isEmpty
+                    ? 'Sua lista de desejos da Steam está vazia.'
+                    : 'Nenhum jogo da lista está em promoção agora.',
+                textAlign: TextAlign.center,
+                style: Textos.corpo.copyWith(color: Cores.textoSuave),
+              ),
+            ),
           for (final desejo in desejos)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -62,16 +79,6 @@ class _TelaDesejosState extends State<TelaDesejos> {
         ],
       ),
     );
-  }
-}
-
-Future<void> _abrirLoja(BuildContext context, Oferta oferta) async {
-  final abriu = await launchUrl(
-    oferta.link,
-    mode: LaunchMode.externalApplication,
-  ).catchError((_) => false);
-  if (!abriu && context.mounted) {
-    avisar(context, 'Não deu para abrir a loja. Tente de novo.');
   }
 }
 
@@ -104,7 +111,7 @@ class _CartaoDoDesejo extends StatelessWidget {
                 children: [
                   Text(desejo.nome, style: Textos.secao),
                   const SizedBox(height: 3),
-                  _Preco(desejo.melhorOferta),
+                  _Preco(desejo),
                   const SizedBox(height: 7),
                   _BotaoDeCompra(desejo.melhorOferta),
                 ],
@@ -112,37 +119,44 @@ class _CartaoDoDesejo extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 18,
-          children: [
-            for (final oferta in desejo.outrasOfertas) _OutraOferta(oferta),
-          ],
-        ),
+        if (desejo.outrasOfertas.isEmpty)
+          const SizedBox(height: 10)
+        else ...[
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 18,
+            children: [
+              for (final oferta in desejo.outrasOfertas) _OutraOferta(oferta),
+            ],
+          ),
+        ],
       ],
     ),
   );
 }
 
 class _Preco extends StatelessWidget {
-  const _Preco(this.oferta);
+  const _Preco(this.desejo);
 
-  final Oferta oferta;
+  final Desejo desejo;
 
   @override
   Widget build(BuildContext context) {
+    final oferta = desejo.melhorOferta;
     final desconto = oferta.desconto;
     return Wrap(
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(
-          reais(oferta.centavos),
-          style: Textos.secao.copyWith(fontWeight: FontWeight.w800),
-        ),
-        if (desconto == null)
-          Text('menor preço', style: Textos.pequeno)
-        else ...[
+        Text(switch (oferta.centavos) {
+          null => desejo.emBreve ? 'Em breve' : 'Sem preço na loja',
+          0 => 'Grátis',
+          final centavos => reais(centavos),
+        }, style: Textos.secao.copyWith(fontWeight: FontWeight.w800)),
+        if (desconto == null) ...[
+          if (desejo.outrasOfertas.isNotEmpty)
+            Text('menor preço', style: Textos.pequeno),
+        ] else ...[
           Text(
             reais(oferta.centavosAntes!),
             semanticsLabel: 'antes ${reais(oferta.centavosAntes!)}',
@@ -181,7 +195,7 @@ class _BotaoDeCompra extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
     child: Pilula(
-      aoTocar: () => _abrirLoja(context, oferta),
+      aoTocar: () => abrirPagina(context, oferta.link),
       altura: 46,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: FittedBox(
@@ -190,7 +204,11 @@ class _BotaoDeCompra extends StatelessWidget {
           spacing: 7,
           children: [
             Icone.plataforma(oferta.plataforma, tamanho: 18, cor: Cores.tinta),
-            Text('Comprar ${oferta.plataforma.naLoja}'),
+            Text(
+              oferta.centavos == null || oferta.centavos == 0
+                  ? 'Ver ${oferta.plataforma.naLoja}'
+                  : 'Comprar ${oferta.plataforma.naLoja}',
+            ),
             Icone(Icones.sairDoApp, tamanho: 16, cor: Cores.tinta),
           ],
         ),
@@ -208,7 +226,7 @@ class _OutraOferta extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     link: true,
     child: InkWell(
-      onTap: () => _abrirLoja(context, oferta),
+      onTap: () => abrirPagina(context, oferta.link),
       borderRadius: BorderRadius.circular(8),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: alturaDeToque),
@@ -218,7 +236,10 @@ class _OutraOferta extends StatelessWidget {
           children: [
             Icone.plataforma(oferta.plataforma, tamanho: 15),
             Text(
-              '${oferta.plataforma.nome} ${reais(oferta.centavos)}',
+              [
+                oferta.plataforma.nome,
+                if (oferta.centavos case final centavos?) reais(centavos),
+              ].join(' '),
               style: Textos.pequeno.copyWith(
                 color: Cores.texto,
                 decoration: TextDecoration.underline,

@@ -29,15 +29,20 @@ class TelaMeuNivel extends StatelessWidget {
       children: [
         Text('Nível ${nivel.numero}', style: Textos.titulo),
         const SizedBox(height: 6),
-        Text(
-          '${milhar(perfil.pontos)} pontos somando Steam e Xbox',
-          style: Textos.corpo.copyWith(fontSize: 17, color: Cores.textoSuave),
-        ),
-        const SizedBox(height: 12),
-        Cartao(
-          raio: 18,
-          child: _PontosPorPlataforma(perfil.pontosPorPlataforma),
-        ),
+        Text(switch (perfil.pontosPorPlataforma.keys.toList()) {
+          [] => 'Ligue uma conta para ganhar pontos',
+          [final unica] => '${milhar(perfil.pontos)} pontos ${unica.onde}',
+          final varias =>
+            '${milhar(perfil.pontos)} pontos somando '
+                '${varias.map((p) => p.nome).join(' e ')}',
+        }, style: Textos.corpo.copyWith(fontSize: 17, color: Cores.textoSuave)),
+        if (perfil.pontos > 0) ...[
+          const SizedBox(height: 12),
+          Cartao(
+            raio: 18,
+            child: _PontosPorPlataforma(perfil.pontosPorPlataforma),
+          ),
+        ],
         const SizedBox(height: 16),
         Text('Quanto mais rara, mais vale', style: Textos.secao),
         const SizedBox(height: 4),
@@ -171,7 +176,7 @@ class _LinhaDeRaridade extends StatelessWidget {
                 milhar(quantas * raridade.pontos),
                 style: Textos.corpo.copyWith(fontWeight: FontWeight.w700),
               ),
-              Text('$quantas conquistas', style: Textos.pequeno),
+              Text('${milhar(quantas)} conquistas', style: Textos.pequeno),
             ],
           ),
         ],

@@ -1,34 +1,162 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'formatos.dart';
 import 'modelos.dart';
 import 'nivel.dart';
+import 'repositorio.dart';
 
 /// Dados carregados mais o que a pessoa muda usando o app.
 class EstadoDoApp extends ChangeNotifier {
-  EstadoDoApp(Biblioteca biblioteca)
-    : perfil = biblioteca.perfil,
-      nivel = Nivel.dosPontos(biblioteca.perfil.pontos),
-      _jogos = [...biblioteca.jogos],
-      recentes = biblioteca.recentes,
-      desejos = biblioteca.desejos,
-      _reviews = [...biblioteca.reviews],
-      _contas = [...biblioteca.contas];
+  EstadoDoApp(this._repositorio);
 
-  final Perfil perfil;
-  final Nivel nivel;
-  final List<Jogo> _jogos;
-  final List<ConquistaRecente> recentes;
-  final List<Desejo> desejos;
-  final List<Review> _reviews;
-  final List<ContaLigada> _contas;
+  final Repositorio _repositorio;
+
+  Biblioteca _biblioteca = Biblioteca.vazia;
+  Nivel _nivel = Nivel.dosPontos(0);
+  final _jogos = <Jogo>[];
+  final _reviews = <Review>[];
   final _uteis = <Review>{};
+
+  final _detalhes = <String, Detalhes>{};
+
+  /// Jogos já detalhados desde a última atualização.
+  final _detalhados = <String>{};
+
+  bool _temConta = false;
+  bool _carregou = false;
+  ErroDeDados? _erro;
+
+  /// Muda a cada leitura, para ignorar a resposta de uma que ficou para trás.
+  int _leitura = 0;
 
   bool _avisarPromocao = true;
   bool _avisarNivel = true;
 
   static EstadoDoApp of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<EscopoDoEstado>()!.notifier!;
+
+  /// Só consulta, sem redesenhar a tela quando o estado muda.
+  static EstadoDoApp ler(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<EscopoDoEstado>()!.notifier!;
+
+  Perfil get perfil => _biblioteca.perfil;
+  Nivel get nivel => _nivel;
+  List<ConquistaRecente> get recentes => _biblioteca.recentes;
+  List<Desejo> get desejos => _biblioteca.desejos;
+
+  /// Existe uma conta ligada, mesmo que os dados dela ainda não tenham chegado.
+  bool get temConta => _temConta;
+
+  /// Há uma conta ligada e nada dela para mostrar ainda.
+  bool get esperando => _temConta && !_carregou;
+
+  /// Por que a última leitura não deu certo.
+  ErroDeDados? get erro => _erro;
+
+  /// Vê se há uma conta ligada e, se houver, começa a ler os dados sem esperar
+  /// que eles cheguem.
+  Future<void> abrir() async {
+    if (await _repositorio.temConta()) unawaited(atualizar());
+  }
+
+  /// Lê tudo de novo. Se falhar, mantém o que já estava na tela e guarda o
+  /// motivo em [erro].
+  Future<void> atualizar() async {
+    final leitura = ++_leitura;
+    _temConta = true;
+    if (!_carregou) _erro = null;
+    notifyListeners();
+    try {
+      final biblioteca = await _repositorio.carregar();
+      if (leitura != _leitura) return;
+      _receber(biblioteca);
+      _carregou = true;
+      _erro = null;
+    } on ErroDeDados catch (erro) {
+      if (leitura != _leitura) return;
+      _erro = erro;
+    }
+    notifyListeners();
+  }
+
+  /// Troca os dados das contas sem perder o que a pessoa fez neste app.
+  void _receber(Biblioteca biblioteca) {
+    final antigos = [..._jogos];
+    final minhas = _reviews.where((r) => r.minha).toList();
+    _biblioteca = biblioteca;
+    _nivel = Nivel.dosPontos(biblioteca.perfil.pontos);
+    _detalhados.clear();
+    _jogos
+      ..clear()
+      ..addAll(biblioteca.jogos.map(_comOQueJaSeSabe));
+    for (final antigo in antigos.reversed) {
+      for (final edicao in antigo.edicoes.where((e) => e.aMao)) {
+        _porAMao(antigo.nome, edicao.plataforma, id: antigo.id);
+      }
+    }
+    _reviews
+      ..clear()
+      ..addAll(minhas)
+      ..addAll(
+        biblioteca.reviews.where(
+          (r) => !r.minha || !minhas.any((m) => m.jogo == r.jogo),
+        ),
+      );
+  }
+
+  /// Mantém a descrição de um jogo aberto até os detalhes novos chegarem.
+  Jogo _comOQueJaSeSabe(Jogo jogo) {
+    final antes = _detalhes[jogo.id];
+    if (antes == null) return jogo;
+    final ganhas = {
+      for (final edicao in jogo.minhasEdicoes)
+        for (final c in edicao.progresso?.conquistas ?? const <Conquista>[])
+          c.nome,
+    };
+    return jogo.comDetalhes(antes.sem(ganhas));
+  }
+
+  /// Abre o login da Steam e começa a ler a conta. Falso se a pessoa desistiu.
+  Future<bool> entrarNaSteam() async {
+    if (!await _repositorio.entrarNaSteam()) return false;
+    unawaited(atualizar());
+    return true;
+  }
+
+  /// Desliga a conta e apaga do app tudo o que veio dela.
+  Future<void> sair() async {
+    _leitura++;
+    _temConta = false;
+    _carregou = false;
+    _erro = null;
+    _biblioteca = Biblioteca.vazia;
+    _nivel = Nivel.dosPontos(0);
+    _jogos.clear();
+    _reviews.clear();
+    _uteis.clear();
+    _detalhes.clear();
+    _detalhados.clear();
+    notifyListeners();
+    await _repositorio.sair();
+  }
+
+  /// Busca a descrição e as conquistas que faltam de um jogo, uma vez só a cada
+  /// atualização.
+  Future<void> detalhar(String id) async {
+    final jogo = this.jogo(id);
+    if (jogo == null || _detalhados.contains(id)) return;
+    final detalhes = await _repositorio.detalhar(jogo);
+    // A pessoa pode ter saído da conta enquanto a resposta vinha.
+    final i = _jogos.indexWhere((j) => j.id == id);
+    if (i < 0) return;
+    _detalhados.add(id);
+    if (detalhes == null) return;
+    _detalhes[id] = detalhes;
+    _jogos[i] = _jogos[i].comDetalhes(detalhes);
+    notifyListeners();
+  }
 
   List<Jogo> get jogos => List.unmodifiable(_jogos);
 
@@ -43,8 +171,8 @@ class EstadoDoApp extends ChangeNotifier {
   Jogo? get quaseCompleto {
     Jogo? melhor;
     for (final jogo in jogos) {
-      final fracao = jogo.edicaoPrincipal.progresso?.fracao;
-      if (fracao == null || fracao >= 1) continue;
+      final fracao = jogo.edicaoPrincipal.progresso?.fracao ?? 0;
+      if (fracao == 0 || fracao >= 1) continue;
       if (melhor == null || fracao > melhor.edicaoPrincipal.progresso!.fracao) {
         melhor = jogo;
       }
@@ -55,27 +183,30 @@ class EstadoDoApp extends ChangeNotifier {
   /// Põe um jogo na lista sem ligar conta. Devolve falso se a pessoa já tem
   /// esse jogo na mesma plataforma.
   bool adicionarAMao(String nome, Plataforma plataforma) {
+    final adicionou = _porAMao(
+      nome.trim(),
+      plataforma,
+      id: 'a-mao-${DateTime.now().microsecondsSinceEpoch}',
+    );
+    if (adicionou) notifyListeners();
+    return adicionou;
+  }
+
+  /// Junta com o jogo de mesmo nome, se houver. O [id] só vale para um novo.
+  bool _porAMao(String nome, Plataforma plataforma, {required String id}) {
     final edicao = Edicao.aMao(plataforma);
     final i = _jogos.indexWhere((j) => paraBusca(j.nome) == paraBusca(nome));
     if (i < 0) {
-      _jogos.insert(
-        0,
-        Jogo(
-          id: 'a-mao-${DateTime.now().microsecondsSinceEpoch}',
-          nome: nome.trim(),
-          edicoes: [edicao],
-        ),
-      );
-    } else {
-      final jogo = _jogos[i];
-      if (jogo.estaEm(plataforma)) return false;
-      _jogos[i] = jogo.comEdicoes([
-        for (final e in jogo.edicoes)
-          if (e.plataforma != plataforma) e,
-        edicao,
-      ]);
+      _jogos.insert(0, Jogo(id: id, nome: nome, edicoes: [edicao]));
+      return true;
     }
-    notifyListeners();
+    final jogo = _jogos[i];
+    if (jogo.estaEm(plataforma)) return false;
+    _jogos[i] = jogo.comEdicoes([
+      for (final e in jogo.edicoes)
+        if (e.plataforma != plataforma) e,
+      edicao,
+    ]);
     return true;
   }
 
@@ -87,7 +218,7 @@ class EstadoDoApp extends ChangeNotifier {
       for (final e in _jogos[i].edicoes)
         if (e.plataforma != plataforma)
           e
-        else if (_jogos[i].ficha != null)
+        else if (_jogos[i].edicoesCompletas)
           Edicao(plataforma),
     ]);
     if (restante.minhasEdicoes.isEmpty) {
@@ -133,12 +264,16 @@ class EstadoDoApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<ContaLigada> get contas => List.unmodifiable(_contas);
-
-  void reconectar(Plataforma plataforma) {
-    final i = _contas.indexWhere((c) => c.plataforma == plataforma);
-    _contas[i] = ContaLigada(plataforma, 'Atualizada agora');
-    notifyListeners();
+  /// Como está a ligação com [plataforma]. Nula se a conta não foi ligada.
+  ContaLigada? conta(Plataforma plataforma) {
+    for (final conta in _biblioteca.contas) {
+      if (conta.plataforma != plataforma) continue;
+      return plataforma == Plataforma.steam &&
+              _erro?.motivo == MotivoDoErro.semLogin
+          ? ContaLigada(plataforma, 'O acesso venceu', vencida: true)
+          : conta;
+    }
+    return null;
   }
 
   bool get avisarPromocao => _avisarPromocao;
