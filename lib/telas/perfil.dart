@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
@@ -6,6 +7,7 @@ import '../componentes/icone.dart';
 import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
+import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 
@@ -43,6 +45,15 @@ class TelaPerfil extends StatelessWidget {
                       'Só um exemplo: a ligação de verdade ainda vai chegar.',
                     );
                   },
+                ),
+                const Divisoria(),
+              ],
+              const SizedBox(height: 24),
+              Text('Jogos adicionados à mão', style: Textos.secao),
+              for (final plataforma in Plataforma.semLigacao) ...[
+                _LinhaDeJogosAMao(
+                  plataforma,
+                  quantos: estado.quantosAMao(plataforma),
                 ),
                 const Divisoria(),
               ],
@@ -214,6 +225,42 @@ class _LinhaDaConta extends StatelessWidget {
               ),
             ],
           ),
+      ],
+    ),
+  );
+}
+
+class _LinhaDeJogosAMao extends StatelessWidget {
+  const _LinhaDeJogosAMao(this.plataforma, {required this.quantos});
+
+  final Plataforma plataforma;
+  final int quantos;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 68),
+    child: Row(
+      spacing: 12,
+      children: [
+        Icone.plataforma(plataforma, tamanho: 28),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(plataforma.nome, style: Textos.nomeDoJogo),
+              Text(switch (quantos) {
+                0 => 'Nenhum jogo ainda',
+                1 => '1 jogo, sem pontos',
+                _ => '$quantos jogos, sem pontos',
+              }, style: Textos.pequeno),
+            ],
+          ),
+        ),
+        Pilula(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          aoTocar: () => context.go(Rotas.adicionar(plataforma)),
+          child: const Text('Adicionar'),
+        ),
       ],
     ),
   );

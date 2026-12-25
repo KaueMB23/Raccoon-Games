@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/campo.dart';
 import '../componentes/icone.dart';
 import '../componentes/tela_com_voltar.dart';
 import '../dados/estado.dart';
@@ -143,7 +144,11 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
         const SizedBox(height: 14),
         Text('O que você achou?', style: Textos.secao),
         const SizedBox(height: 8),
-        _CampoDeTexto(_texto),
+        Campo(
+          controlador: _texto,
+          dica: 'Conte o que vale a pena e o que não vale',
+          linhas: 5,
+        ),
         const SizedBox(height: 4),
         LinhaDeMarcar(
           titulo: const Text('Tem spoiler'),
@@ -195,7 +200,7 @@ class _JogoEscolhido extends StatelessWidget {
         spacing: 14,
         children: [
           if (jogo case final jogo?) ...[
-            Capa(jogo.capa),
+            Capa(jogo.capa, nome: jogo.nome),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,12 +211,13 @@ class _JogoEscolhido extends StatelessWidget {
                     spacing: 10,
                     children: [
                       NomeDaPlataforma(jogo.edicaoPrincipal.plataforma),
-                      Text('${jogo.horas} h', style: Textos.pequeno),
-                      Text(
-                        '${jogo.edicaoPrincipal.progresso!.ganhas} de '
-                        '${jogo.edicaoPrincipal.progresso!.total}',
-                        style: Textos.pequeno,
-                      ),
+                      if (jogo.horas case final horas?)
+                        Text('$horas h', style: Textos.pequeno),
+                      if (jogo.edicaoPrincipal.progresso case final progresso?)
+                        Text(
+                          '${progresso.ganhas} de ${progresso.total}',
+                          style: Textos.pequeno,
+                        ),
                     ],
                   ),
                 ],
@@ -263,7 +269,7 @@ class _EscolhaDoJogo extends StatelessWidget {
               child: Row(
                 spacing: 14,
                 children: [
-                  Capa(jogo.capa, largura: 42, altura: 56),
+                  Capa(jogo.capa, nome: jogo.nome, largura: 42, altura: 56),
                   Expanded(child: Text(jogo.nome, style: Textos.nomeDoJogo)),
                 ],
               ),
@@ -307,41 +313,6 @@ class _NotaEmPatas extends StatelessWidget {
         ),
     ],
   );
-}
-
-class _CampoDeTexto extends StatelessWidget {
-  const _CampoDeTexto(this.controlador);
-
-  final TextEditingController controlador;
-
-  @override
-  Widget build(BuildContext context) {
-    final borda = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(width: larguraContorno),
-    );
-    return TextField(
-      controller: controlador,
-      minLines: 5,
-      maxLines: 10,
-      textCapitalization: TextCapitalization.sentences,
-      style: Textos.corpo,
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: Cores.cartao,
-        hintText: 'Conte o que vale a pena e o que não vale',
-        hintStyle: Textos.corpo.copyWith(color: Cores.textoSuave),
-        contentPadding: const EdgeInsets.all(14),
-        enabledBorder: borda,
-        focusedBorder: borda.copyWith(
-          borderSide: const BorderSide(
-            width: larguraContorno,
-            color: Cores.lavanda,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _Publicada extends StatelessWidget {

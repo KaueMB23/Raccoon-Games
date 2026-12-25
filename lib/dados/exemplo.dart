@@ -22,21 +22,21 @@ const _fantasma = Conquista(
   Raridade.ultraRara,
   comoGanhar: 'Termine sem ser visto',
 );
-const _molaNova = Conquista('Mola nova', Raridade.comum);
-const _acordou = Conquista('Acordou', Raridade.comum);
 const _voltaPerfeita = Conquista('Volta perfeita', Raridade.incomum);
-const _primeiroPouso = Conquista('Primeiro pouso', Raridade.comum);
+const _portaDaFrente = Conquista('Porta da frente', Raridade.comum);
 
 final _jogos = [
   Jogo(
     id: 'noite-no-beco',
     nome: 'Noite no Beco',
-    genero: 'Aventura furtiva',
-    ano: 2024,
-    descricao:
-        'Você é um gato de rua que precisa atravessar a cidade antes do '
-        'amanhecer. Use telhados, sombras e latas de lixo para despistar a '
-        'patrulha. O caminho muda a cada noite.',
+    ficha: const Ficha(
+      genero: 'Aventura furtiva',
+      ano: 2024,
+      descricao:
+          'Você é um gato de rua que precisa atravessar a cidade antes do '
+          'amanhecer. Use telhados, sombras e latas de lixo para despistar a '
+          'patrulha. O caminho muda a cada noite.',
+    ),
     horas: 42,
     capa: _capa('beco'),
     cena: _capa('beco_cena'),
@@ -94,12 +94,14 @@ final _jogos = [
   Jogo(
     id: 'kart-do-mangue',
     nome: 'Kart do Mangue',
-    genero: 'Corrida',
-    ano: 2023,
-    descricao:
-        'Corridas malucas em pistas alagadas no meio do mangue. A maré sobe '
-        'durante a prova e abre atalhos novos. Dá para jogar com até quatro '
-        'pessoas na mesma tela.',
+    ficha: const Ficha(
+      genero: 'Corrida',
+      ano: 2023,
+      descricao:
+          'Corridas malucas em pistas alagadas no meio do mangue. A maré sobe '
+          'durante a prova e abre atalhos novos. Dá para jogar com até quatro '
+          'pessoas na mesma tela.',
+    ),
     horas: 18,
     capa: _capa('kart'),
     nota: 4,
@@ -122,67 +124,33 @@ final _jogos = [
   Jogo(
     id: 'ultima-orbita',
     nome: 'Última Órbita',
-    genero: 'Estratégia espacial',
-    ano: 2022,
-    descricao:
-        'Comande a última estação em volta de um planeta que está morrendo. '
-        'Cuide do oxigênio, da equipe e das rotas de fuga. Cada decisão custa '
-        'tempo, e ele é curto.',
-    horas: 63,
+    ficha: const Ficha(
+      genero: 'Estratégia espacial',
+      ano: 2022,
+      descricao:
+          'Comande a última estação em volta de um planeta que está morrendo. '
+          'Cuide do oxigênio, da equipe e das rotas de fuga. Cada decisão custa '
+          'tempo, e ele é curto.',
+    ),
     capa: _capa('orbita'),
     cena: _capa('orbita_cena'),
     nota: 4.6,
-    edicoes: const [
-      Edicao(
-        Plataforma.playstation,
-        Progresso(
-          ganhas: 33,
-          total: 52,
-          conquistas: [
-            _primeiroPouso,
-            Conquista('Sem perdas', Raridade.rara),
-            Conquista('Oxigênio de sobra', Raridade.incomum),
-          ],
-          faltam: [
-            Conquista(
-              'Último a sair',
-              Raridade.ultraRara,
-              comoGanhar: 'Salve toda a equipe',
-            ),
-            Conquista(
-              'Órbita limpa',
-              Raridade.rara,
-              comoGanhar: 'Termine sem danos na estação',
-            ),
-          ],
-        ),
-      ),
-    ],
+    edicoes: const [Edicao.aMao(Plataforma.playstation)],
   ),
   Jogo(
     id: 'vale-de-sal',
     nome: 'Vale de Sal',
-    genero: 'Exploração',
-    ano: 2025,
-    descricao:
-        'Uma viagem tranquila por um deserto branco cheio de ruínas. Siga o '
-        'rio, resolva enigmas com luz e descubra quem viveu ali. Não tem '
-        'combate.',
-    horas: 9,
+    ficha: const Ficha(
+      genero: 'Exploração',
+      ano: 2025,
+      descricao:
+          'Uma viagem tranquila por um deserto branco cheio de ruínas. Siga o '
+          'rio, resolva enigmas com luz e descubra quem viveu ali. Não tem '
+          'combate.',
+    ),
     capa: _capa('sal'),
     edicoes: const [
-      Edicao(
-        Plataforma.epic,
-        Progresso(
-          ganhas: 6,
-          total: 24,
-          conquistas: [
-            Conquista('Luz dobrada', Raridade.incomum),
-            Conquista('Primeiro oásis', Raridade.comum),
-            Conquista('Nascente', Raridade.comum),
-          ],
-        ),
-      ),
+      Edicao.aMao(Plataforma.epic),
       Edicao(Plataforma.steam),
       Edicao(Plataforma.playstation),
     ],
@@ -190,12 +158,14 @@ final _jogos = [
   Jogo(
     id: 'torre-nove',
     nome: 'Torre Nove',
-    genero: 'Terror e enigmas',
-    ano: 2021,
-    descricao:
-        'Um faroleiro sumiu e a luz da torre continua acesa. Suba nove '
-        'andares, cada um com uma regra diferente, e descubra o que ficou lá '
-        'em cima.',
+    ficha: const Ficha(
+      genero: 'Terror e enigmas',
+      ano: 2021,
+      descricao:
+          'Um faroleiro sumiu e a luz da torre continua acesa. Suba nove '
+          'andares, cada um com uma regra diferente, e descubra o que ficou lá '
+          'em cima.',
+    ),
     horas: 27,
     capa: _capa('torre'),
     edicoes: const [
@@ -207,7 +177,7 @@ final _jogos = [
           conquistas: [
             Conquista('Sem lanterna', Raridade.rara),
             Conquista('Quinto andar', Raridade.incomum),
-            Conquista('Porta da frente', Raridade.comum),
+            _portaDaFrente,
           ],
         ),
       ),
@@ -216,35 +186,30 @@ final _jogos = [
   Jogo(
     id: 'ferrugem',
     nome: 'Ferrugem',
-    genero: 'Ação e plataforma',
-    ano: 2020,
-    descricao:
-        'Um robô esquecido acorda em um ferro-velho e quer voltar para casa. '
-        'Troque peças para pular mais alto, escavar ou lutar contra as '
-        'máquinas que restaram.',
+    ficha: const Ficha(
+      genero: 'Ação e plataforma',
+      ano: 2020,
+      descricao:
+          'Um robô esquecido acorda em um ferro-velho e quer voltar para casa. '
+          'Troque peças para pular mais alto, escavar ou lutar contra as '
+          'máquinas que restaram.',
+    ),
     horas: 11,
     capa: _capa('ferrugem'),
     edicoes: const [
       Edicao(
-        Plataforma.playstation,
+        Plataforma.steam,
         Progresso(
           ganhas: 8,
           total: 46,
           conquistas: [
             Conquista('Escavador', Raridade.incomum),
-            _molaNova,
-            _acordou,
+            Conquista('Mola nova', Raridade.comum),
+            Conquista('Acordou', Raridade.comum),
           ],
         ),
       ),
-      Edicao(
-        Plataforma.steam,
-        Progresso(
-          ganhas: 3,
-          total: 46,
-          conquistas: [Conquista('Ímã', Raridade.comum), _molaNova, _acordou],
-        ),
-      ),
+      Edicao.aMao(Plataforma.playstation),
       Edicao(Plataforma.xbox),
     ],
   ),
@@ -265,12 +230,7 @@ final _biblioteca = Biblioteca(
   perfil: const Perfil(
     nome: 'Raccoon',
     criador: true,
-    pontosPorPlataforma: {
-      Plataforma.steam: 5680,
-      Plataforma.playstation: 3950,
-      Plataforma.xbox: 2390,
-      Plataforma.epic: 1250,
-    },
+    pontosPorPlataforma: {Plataforma.steam: 8630, Plataforma.xbox: 4640},
     conquistasPorRaridade: {
       Raridade.ultraRara: 14,
       Raridade.rara: 62,
@@ -282,7 +242,7 @@ final _biblioteca = Biblioteca(
   recentes: const [
     ConquistaRecente(_semRastro, 'Noite no Beco', Plataforma.steam),
     ConquistaRecente(_voltaPerfeita, 'Kart do Mangue', Plataforma.xbox),
-    ConquistaRecente(_primeiroPouso, 'Última Órbita', Plataforma.playstation),
+    ConquistaRecente(_portaDaFrente, 'Torre Nove', Plataforma.steam),
   ],
   desejos: [
     Desejo(
@@ -354,10 +314,8 @@ final _biblioteca = Biblioteca(
   ],
   contas: const [
     ContaLigada(Plataforma.steam, 'Atualizada há 5 minutos'),
-    ContaLigada(Plataforma.playstation, 'Atualizada há 1 hora'),
-    ContaLigada(Plataforma.xbox, 'Atualizada há 5 minutos'),
     ContaLigada(
-      Plataforma.epic,
+      Plataforma.xbox,
       'Acesso vencido, pontos salvos',
       vencida: true,
     ),

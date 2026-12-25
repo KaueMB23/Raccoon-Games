@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/fundos.dart';
 import '../componentes/icone.dart';
 import '../componentes/painel_de_plataformas.dart';
 import '../componentes/tela_com_voltar.dart';
+import '../dados/estado.dart';
 import '../dados/formatos.dart';
 import '../dados/modelos.dart';
 import '../rotas.dart';
@@ -13,12 +15,28 @@ import '../tema/cores.dart';
 import '../tema/tema.dart';
 
 class TelaDetalheDoJogo extends StatelessWidget {
-  const TelaDetalheDoJogo({super.key, required this.jogo});
+  const TelaDetalheDoJogo({super.key, required this.id});
 
-  final Jogo jogo;
+  final String id;
+
+  void _remover(BuildContext context, Jogo jogo, Plataforma plataforma) {
+    final estado = EstadoDoApp.of(context);
+    if (jogo.minhasEdicoes.length == 1) voltar(context, Rotas.jogos);
+    estado.removerAMao(jogo, plataforma);
+    avisar(context, '${jogo.nome} saiu da sua lista.');
+  }
 
   @override
   Widget build(BuildContext context) {
+    final jogo = EstadoDoApp.of(context).jogo(id);
+    // O jogo acabou de sair da lista e a tela está fechando.
+    if (jogo == null) return const SizedBox.shrink();
+    final ficha = jogo.ficha;
+    final imagem = jogo.cena ?? jogo.capa;
+    final resumo = [
+      if (ficha != null) '${ficha.genero}, ${ficha.ano}',
+      if (jogo.horas case final horas?) '$horas h jogadas',
+    ].join('. ');
     final topo = MediaQuery.paddingOf(context).top;
     return Stack(
       children: [
@@ -27,11 +45,13 @@ class TelaDetalheDoJogo extends StatelessWidget {
           children: [
             SizedBox(
               height: 160 + topo,
-              child: SvgPicture.asset(
-                jogo.cena ?? jogo.capa,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-              ),
+              child: imagem == null
+                  ? const Xadrez()
+                  : SvgPicture.asset(
+                      imagem,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                    ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -44,21 +64,26 @@ class TelaDetalheDoJogo extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(jogo.nome, style: Textos.titulo),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${jogo.genero}, ${jogo.ano}. ${jogo.horas} h jogadas',
-                    style: Textos.corpo.copyWith(color: Cores.textoSuave),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    jogo.descricao,
-                    style: Textos.corpo.copyWith(height: 1.4),
-                  ),
+                  if (resumo.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      resumo,
+                      style: Textos.corpo.copyWith(color: Cores.textoSuave),
+                    ),
+                  ],
+                  if (ficha != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      ficha.descricao,
+                      style: Textos.corpo.copyWith(height: 1.4),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   PainelDePlataformas(
                     jogo: jogo,
                     mostrarFaltam: true,
                     aoIrParaDesejos: () => context.go(Rotas.desejos),
+                    aoRemover: (p) => _remover(context, jogo, p),
                   ),
                   const SizedBox(height: 14),
                   _NotaDasReviews(jogo),

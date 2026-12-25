@@ -91,7 +91,13 @@ class _CartaoDoDesejo extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 14,
           children: [
-            Capa(desejo.capa, largura: 78, altura: 104, raio: 10),
+            Capa(
+              desejo.capa,
+              nome: desejo.nome,
+              largura: 78,
+              altura: 104,
+              raio: 10,
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

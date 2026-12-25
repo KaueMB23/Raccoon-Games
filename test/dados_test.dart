@@ -44,6 +44,63 @@ void main() {
     expect(porRaridade, perfil.pontos);
   });
 
+  test('só contas ligadas dão pontos', () async {
+    final biblioteca = await const RepositorioExemplo().carregar();
+    expect(
+      biblioteca.perfil.pontosPorPlataforma.keys,
+      everyElement(isIn(Plataforma.comLigacao)),
+    );
+    for (final jogo in biblioteca.jogos) {
+      for (final edicao in jogo.minhasEdicoes) {
+        expect(edicao.aMao, !edicao.plataforma.temLigacao, reason: jogo.nome);
+      }
+    }
+  });
+
+  group('jogo adicionado à mão', () {
+    late EstadoDoApp estado;
+    setUp(() async {
+      estado = EstadoDoApp(await const RepositorioExemplo().carregar());
+    });
+
+    test('entra na lista sem mudar o nível', () {
+      final nivel = estado.nivel.numero;
+      expect(estado.adicionarAMao(' Jogo Novo ', Plataforma.epic), isTrue);
+      final jogo = estado.jogos.first;
+      expect(jogo.nome, 'Jogo Novo');
+      expect(jogo.edicaoPrincipal.aMao, isTrue);
+      expect(jogo.exclusivo, isFalse);
+      expect(estado.quantosAMao(Plataforma.epic), 2);
+      expect(estado.nivel.numero, nivel);
+    });
+
+    test('não repete e junta com o jogo que já existe', () {
+      final antes = estado.jogos.length;
+      expect(
+        estado.adicionarAMao('ultima orbita', Plataforma.playstation),
+        isFalse,
+      );
+      expect(
+        estado.adicionarAMao('noite no beco', Plataforma.playstation),
+        isTrue,
+      );
+      expect(estado.jogos, hasLength(antes));
+      expect(estado.jogos.first.edicoes, hasLength(3));
+      expect(estado.jogos.first.estaEm(Plataforma.playstation), isTrue);
+    });
+
+    test('ao tirar da lista, só some se não houver outra edição', () {
+      final ferrugem = estado.jogo('ferrugem')!;
+      estado.removerAMao(ferrugem, Plataforma.playstation);
+      expect(estado.jogo('ferrugem')!.estaEm(Plataforma.playstation), isFalse);
+      expect(estado.jogo('ferrugem')!.edicoes, hasLength(3));
+
+      final orbita = estado.jogo('ultima-orbita')!;
+      estado.removerAMao(orbita, Plataforma.playstation);
+      expect(estado.jogo('ultima-orbita'), isNull);
+    });
+  });
+
   test('publicar de novo o mesmo jogo troca a review antiga', () async {
     final estado = EstadoDoApp(await const RepositorioExemplo().carregar());
     final antes = estado.reviews.length;

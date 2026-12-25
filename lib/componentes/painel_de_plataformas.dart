@@ -15,6 +15,7 @@ class PainelDePlataformas extends StatefulWidget {
     required this.aoIrParaDesejos,
     this.corDosCartoes = Cores.cartao,
     this.mostrarFaltam = false,
+    this.aoRemover,
   });
 
   final Jogo jogo;
@@ -22,49 +23,59 @@ class PainelDePlataformas extends StatefulWidget {
   final Color corDosCartoes;
   final bool mostrarFaltam;
 
+  /// Tira da lista um jogo adicionado à mão. Sem isto, o botão não aparece.
+  final ValueChanged<Plataforma>? aoRemover;
+
   @override
   State<PainelDePlataformas> createState() => _PainelDePlataformasState();
 }
 
 class _PainelDePlataformasState extends State<PainelDePlataformas> {
-  late Edicao _escolhida = widget.jogo.edicaoPrincipal;
+  late Plataforma _escolhida = widget.jogo.edicaoPrincipal.plataforma;
 
   @override
   Widget build(BuildContext context) {
     final jogo = widget.jogo;
-    final progresso = _escolhida.progresso;
+    final edicao = jogo.edicoes.firstWhere(
+      (e) => e.plataforma == _escolhida,
+      orElse: () => jogo.edicaoPrincipal,
+    );
+    final progresso = edicao.progresso;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (jogo.exclusivo)
-          _Exclusivo(jogo.edicoes.single)
+        if (jogo.edicoes.length == 1)
+          _UmaPlataforma(edicao, exclusivo: jogo.exclusivo)
         else
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                for (final edicao in jogo.edicoes)
+                for (final opcao in jogo.edicoes)
                   Expanded(
                     child: _CartaoDePlataforma(
-                      edicao: edicao,
-                      escolhida: edicao == _escolhida,
+                      edicao: opcao,
+                      escolhida: opcao == edicao,
                       cor: widget.corDosCartoes,
-                      aoTocar: () => setState(() => _escolhida = edicao),
+                      aoTocar: () =>
+                          setState(() => _escolhida = opcao.plataforma),
                     ),
                   ),
               ],
             ),
           ),
-        if (progresso == null)
-          _NaoTenho(_escolhida.plataforma, widget.aoIrParaDesejos)
+        if (edicao.aMao)
+          _AMao(edicao.plataforma, aoRemover: widget.aoRemover)
+        else if (progresso == null)
+          _NaoTenho(edicao.plataforma, widget.aoIrParaDesejos)
         else ...[
           const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  'Suas conquistas ${_escolhida.plataforma.onde}',
+                  'Suas conquistas ${edicao.plataforma.onde}',
                   style: Textos.nomeDoJogo,
                 ),
               ),
@@ -76,7 +87,7 @@ class _PainelDePlataformasState extends State<PainelDePlataformas> {
           ComDivisorias(
             children: [
               for (final conquista in progresso.conquistas)
-                _conquistaGanha(conquista),
+                _conquistaGanha(edicao, conquista),
             ],
           ),
           if (widget.mostrarFaltam && progresso.faltam.isNotEmpty) ...[
@@ -102,8 +113,8 @@ class _PainelDePlataformasState extends State<PainelDePlataformas> {
     );
   }
 
-  Widget _conquistaGanha(Conquista conquista) {
-    final antes = widget.jogo.jaContouEm(_escolhida, conquista);
+  Widget _conquistaGanha(Edicao edicao, Conquista conquista) {
+    final antes = widget.jogo.jaContouEm(edicao, conquista);
     final raridade = conquista.raridade.nome;
     return LinhaDeConquista(
       conquista: conquista,
@@ -115,10 +126,12 @@ class _PainelDePlataformasState extends State<PainelDePlataformas> {
   }
 }
 
-class _Exclusivo extends StatelessWidget {
-  const _Exclusivo(this.edicao);
+/// Faixa no lugar dos cartões quando só se conhece uma plataforma do jogo.
+class _UmaPlataforma extends StatelessWidget {
+  const _UmaPlataforma(this.edicao, {required this.exclusivo});
 
   final Edicao edicao;
+  final bool exclusivo;
 
   @override
   Widget build(BuildContext context) => Cartao(
@@ -133,12 +146,16 @@ class _Exclusivo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Exclusivo ${edicao.plataforma.nome}',
+                exclusivo
+                    ? 'Exclusivo ${edicao.plataforma.nome}'
+                    : edicao.plataforma.nome,
                 style: Textos.secao.copyWith(fontWeight: FontWeight.w800),
               ),
               Text(
-                '${edicao.progresso!.ganhas} de ${edicao.progresso!.total} '
-                'conquistas',
+                switch (edicao.progresso) {
+                  final p? => '${p.ganhas} de ${p.total} conquistas',
+                  null => 'Adicionado à mão',
+                },
                 style: Textos.pequeno.copyWith(
                   fontSize: 15,
                   color: Cores.textoSobreXadrez,
@@ -168,7 +185,6 @@ class _CartaoDePlataforma extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final corDoTexto = escolhida ? Cores.tinta : Cores.texto;
-    final progresso = edicao.progresso;
     return Semantics(
       button: true,
       selected: escolhida,
@@ -196,9 +212,14 @@ class _CartaoDePlataforma extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                progresso == null
-                    ? 'Não tenho'
-                    : '${progresso.ganhas} de ${progresso.total}',
+                switch (edicao) {
+                  Edicao(:final progresso?) =>
+                    '${progresso.ganhas} de ${progresso.total}',
+                  Edicao(aMao: true) => 'À mão',
+                  // O Xbox só informa o que a pessoa já jogou.
+                  Edicao(plataforma: Plataforma.xbox) => 'Não joguei',
+                  _ => 'Não tenho',
+                },
                 style: Textos.pequeno.copyWith(color: corDoTexto, height: 1.2),
               ),
             ),
@@ -207,6 +228,36 @@ class _CartaoDePlataforma extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AMao extends StatelessWidget {
+  const _AMao(this.plataforma, {this.aoRemover});
+
+  final Plataforma plataforma;
+  final ValueChanged<Plataforma>? aoRemover;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 4),
+    child: Column(
+      spacing: 14,
+      children: [
+        Text(
+          'Você adicionou este jogo à mão ${plataforma.onde}. Ele não mostra '
+          'conquistas nem dá pontos de nível.',
+          textAlign: TextAlign.center,
+          style: Textos.corpo.copyWith(color: Cores.textoSuave),
+        ),
+        if (aoRemover case final remover?)
+          Pilula(
+            cor: Cores.linha,
+            corDoTexto: Cores.texto,
+            aoTocar: () => remover(plataforma),
+            child: const Text('Tirar da lista'),
+          ),
+      ],
+    ),
+  );
 }
 
 class _NaoTenho extends StatelessWidget {
@@ -222,7 +273,9 @@ class _NaoTenho extends StatelessWidget {
       spacing: 14,
       children: [
         Text(
-          'Você ainda não tem este jogo ${plataforma.onde}.',
+          plataforma == Plataforma.xbox
+              ? 'Você ainda não jogou este jogo no Xbox.'
+              : 'Você ainda não tem este jogo ${plataforma.onde}.',
           textAlign: TextAlign.center,
           style: Textos.corpo,
         ),

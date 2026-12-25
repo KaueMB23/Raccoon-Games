@@ -218,7 +218,7 @@ class _QuaseCompleto extends StatelessWidget {
       child: Row(
         spacing: 14,
         children: [
-          Capa(jogo.capa),
+          Capa(jogo.capa, nome: jogo.nome),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

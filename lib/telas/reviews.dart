@@ -129,16 +129,17 @@ class _CartaoDaReview extends StatelessWidget {
                       spacing: 10,
                       children: [
                         NomeDaPlataforma(review.plataforma, cor: suave),
-                        Text(
-                          '${review.horas} h',
-                          style: Textos.pequeno.copyWith(color: suave),
-                        ),
+                        if (review.horas case final horas?)
+                          Text(
+                            '$horas h',
+                            style: Textos.pequeno.copyWith(color: suave),
+                          ),
                       ],
                     ),
                   ],
                 ),
               ),
-              Capa(review.capa, largura: 60, altura: 80),
+              Capa(review.capa, nome: review.jogo, largura: 60, altura: 80),
             ],
           ),
           const SizedBox(height: 8),
@@ -284,13 +285,15 @@ class _Editar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final jogos = EstadoDoApp.of(context).jogos;
+    final jogo = EstadoDoApp.of(context).jogos
+        .where((j) => j.nome == review.jogo)
+        .firstOrNull;
+    // O jogo pode ter saído da lista depois da review.
+    if (jogo == null) return const SizedBox(height: alturaDeToque);
     return _AcaoDaReview(
       texto: 'Editar',
       sublinhado: true,
-      aoTocar: () => context.go(
-        Rotas.escrever(jogos.firstWhere((j) => j.nome == review.jogo).id),
-      ),
+      aoTocar: () => context.go(Rotas.escrever(jogo.id)),
     );
   }
 }

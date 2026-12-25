@@ -1,8 +1,11 @@
 # Raccoon Games
 
-App Android que junta as contas da Steam, Epic, PlayStation e Xbox em um lugar
+App Android que junta seus jogos de Steam, Xbox, PlayStation e Epic em um lugar
 só: lista de jogos, lista de desejos com link para a loja, reviews e um nível
-único somando as conquistas de todas as plataformas.
+único somando as conquistas.
+
+Na primeira versão, Steam e Xbox são contas ligadas de verdade. Jogos de
+PlayStation e Epic são adicionados à mão e não dão pontos de nível.
 
 > **Versão de teste.** Jogos, preços, pontos e reviews são exemplos inventados.
 > A ligação real com as contas ainda não existe.
@@ -35,13 +38,15 @@ preciso criar a chave definitiva, que não pode entrar neste repositório.
 
 Para trocar os exemplos por dados reais, crie outra implementação de
 `Repositorio` (`lib/dados/repositorio.dart`) e use-a em `lib/main.dart`. As telas
-não mudam.
+não mudam. A leitura das contas precisa passar por um servidor: a chave da Steam
+não pode vir dentro do aplicativo nem entrar neste repositório.
 
 ## Regra do nível
 
 - Ultra rara vale 150 pontos, rara 60, incomum 25 e comum 10.
 - Ir do nível N ao N+1 custa 36 × N pontos.
 - A mesma conquista em duas plataformas conta uma vez só.
+- Jogos adicionados à mão não contam.
 
 ## Créditos
 

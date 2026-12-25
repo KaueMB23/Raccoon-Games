@@ -12,6 +12,8 @@ void main() {
     bool? entrou;
     await abrirApp(tester, jaEntrou: false, aoEntrarOuSair: (v) => entrou = v);
     expect(find.text('Todas as suas contas, um nível só'), findsOneWidget);
+    // Só Steam e Xbox têm ligação.
+    expect(find.text('Conectar'), findsNWidgets(2));
 
     await tester.tap(find.text('Conectar').first);
     await tester.pumpAndSettle();
@@ -104,9 +106,53 @@ void main() {
   ) async {
     await abrirApp(tester);
     await abrirAba(tester, 'Jogos');
-    await tester.tap(find.text('Última Órbita'));
+    await tester.tap(find.text('Torre Nove'));
     await tester.pumpAndSettle();
-    expect(find.text('Exclusivo PlayStation'), findsOneWidget);
+    expect(find.text('Exclusivo Steam'), findsOneWidget);
+  });
+
+  testWidgets('adicionar um jogo à mão e tirar da lista', (tester) async {
+    await abrirApp(tester);
+    await abrirAba(tester, 'Perfil');
+    await tester.tap(find.text('Adicionar').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar'));
+    await tester.pump();
+    expect(find.text('Escreva o nome do jogo.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Jogo da Epic');
+    await tester.tap(find.text('Adicionar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jogo da Epic'), findsOneWidget);
+
+    await tester.tap(find.text('Jogo da Epic'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Exclusivo'), findsNothing);
+    expect(find.textContaining('à mão na Epic'), findsOneWidget);
+    await tester.tap(find.text('Abrir página do jogo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tirar da lista'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jogo da Epic'), findsNothing);
+    expect(find.text('Noite no Beco'), findsOneWidget);
+  });
+
+  testWidgets('tirar uma edição à mão mantém a página aberta', (tester) async {
+    await abrirApp(tester);
+    await abrirAba(tester, 'Jogos');
+    await tester.tap(find.text('Ferrugem'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir página do jogo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('À mão'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tirar da lista'));
+    await tester.pumpAndSettle();
+    expect(find.text('Não tenho'), findsOneWidget);
+    expect(
+      find.text('Você ainda não tem este jogo no PlayStation.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('filtro de promoção', (tester) async {
@@ -224,6 +270,12 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Voltar'));
         await tester.pumpAndSettle();
       }
+
+      await tester.drag(_rolavel(), const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Adicionar'));
+      await tester.pumpAndSettle();
+      await _rolarAteOFim(tester);
 
       await abrirAba(tester, 'Reviews');
       await tester.drag(_rolavel(), const Offset(0, 5000));

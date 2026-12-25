@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'formatos.dart';
 import 'modelos.dart';
 import 'nivel.dart';
 
@@ -8,7 +9,7 @@ class EstadoDoApp extends ChangeNotifier {
   EstadoDoApp(Biblioteca biblioteca)
     : perfil = biblioteca.perfil,
       nivel = Nivel.dosPontos(biblioteca.perfil.pontos),
-      jogos = biblioteca.jogos,
+      _jogos = [...biblioteca.jogos],
       recentes = biblioteca.recentes,
       desejos = biblioteca.desejos,
       _reviews = [...biblioteca.reviews],
@@ -16,7 +17,7 @@ class EstadoDoApp extends ChangeNotifier {
 
   final Perfil perfil;
   final Nivel nivel;
-  final List<Jogo> jogos;
+  final List<Jogo> _jogos;
   final List<ConquistaRecente> recentes;
   final List<Desejo> desejos;
   final List<Review> _reviews;
@@ -29,8 +30,10 @@ class EstadoDoApp extends ChangeNotifier {
   static EstadoDoApp of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<EscopoDoEstado>()!.notifier!;
 
+  List<Jogo> get jogos => List.unmodifiable(_jogos);
+
   Jogo? jogo(String? id) {
-    for (final jogo in jogos) {
+    for (final jogo in _jogos) {
       if (jogo.id == id) return jogo;
     }
     return null;
@@ -40,14 +43,64 @@ class EstadoDoApp extends ChangeNotifier {
   Jogo? get quaseCompleto {
     Jogo? melhor;
     for (final jogo in jogos) {
-      final fracao = jogo.edicaoPrincipal.progresso!.fracao;
-      if (fracao >= 1) continue;
+      final fracao = jogo.edicaoPrincipal.progresso?.fracao;
+      if (fracao == null || fracao >= 1) continue;
       if (melhor == null || fracao > melhor.edicaoPrincipal.progresso!.fracao) {
         melhor = jogo;
       }
     }
     return melhor;
   }
+
+  /// Põe um jogo na lista sem ligar conta. Devolve falso se a pessoa já tem
+  /// esse jogo na mesma plataforma.
+  bool adicionarAMao(String nome, Plataforma plataforma) {
+    final edicao = Edicao.aMao(plataforma);
+    final i = _jogos.indexWhere((j) => paraBusca(j.nome) == paraBusca(nome));
+    if (i < 0) {
+      _jogos.insert(
+        0,
+        Jogo(
+          id: 'a-mao-${DateTime.now().microsecondsSinceEpoch}',
+          nome: nome.trim(),
+          edicoes: [edicao],
+        ),
+      );
+    } else {
+      final jogo = _jogos[i];
+      if (jogo.estaEm(plataforma)) return false;
+      _jogos[i] = jogo.comEdicoes([
+        for (final e in jogo.edicoes)
+          if (e.plataforma != plataforma) e,
+        edicao,
+      ]);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  /// Desfaz [adicionarAMao]. O jogo sai da lista se não sobrar outra edição.
+  void removerAMao(Jogo jogo, Plataforma plataforma) {
+    final i = _jogos.indexWhere((j) => j.id == jogo.id);
+    if (i < 0) return;
+    final restante = _jogos[i].comEdicoes([
+      for (final e in _jogos[i].edicoes)
+        if (e.plataforma != plataforma)
+          e
+        else if (_jogos[i].ficha != null)
+          Edicao(plataforma),
+    ]);
+    if (restante.minhasEdicoes.isEmpty) {
+      _jogos.removeAt(i);
+    } else {
+      _jogos[i] = restante;
+    }
+    notifyListeners();
+  }
+
+  int quantosAMao(Plataforma plataforma) => _jogos
+      .where((j) => j.edicoes.any((e) => e.aMao && e.plataforma == plataforma))
+      .length;
 
   /// A "Review do Raccoon" sempre vem primeiro.
   List<Review> get reviews => [

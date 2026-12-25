@@ -41,12 +41,16 @@ class _TelaBoasVindasState extends State<TelaBoasVindas> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final plataforma in Plataforma.values) ...[
+                for (final plataforma in Plataforma.comLigacao) ...[
                   _LinhaDaPlataforma(
                     plataforma,
                     conectada: _conectadas.contains(plataforma),
                     aoTocar: () => _alternar(plataforma),
                   ),
+                  const Divisoria(),
+                ],
+                for (final plataforma in Plataforma.semLigacao) ...[
+                  _LinhaDaPlataforma(plataforma),
                   const Divisoria(),
                 ],
                 const SizedBox(height: 14),
@@ -148,13 +152,15 @@ class _Topo extends StatelessWidget {
 class _LinhaDaPlataforma extends StatelessWidget {
   const _LinhaDaPlataforma(
     this.plataforma, {
-    required this.conectada,
-    required this.aoTocar,
+    this.conectada = false,
+    this.aoTocar,
   });
 
   final Plataforma plataforma;
   final bool conectada;
-  final VoidCallback aoTocar;
+
+  /// Nulo nas plataformas em que os jogos entram à mão.
+  final VoidCallback? aoTocar;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -163,20 +169,33 @@ class _LinhaDaPlataforma extends StatelessWidget {
       spacing: 12,
       children: [
         Icone.plataforma(plataforma, tamanho: 26),
-        Expanded(child: Text(plataforma.nome, style: Textos.nomeDoJogo)),
-        Semantics(
-          label: plataforma.nome,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 116),
-            child: Pilula(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              cor: conectada ? Cores.cartao : Cores.lavanda,
-              corDoTexto: conectada ? Cores.texto : Cores.tinta,
-              aoTocar: aoTocar,
-              child: Text(conectada ? 'Conectada' : 'Conectar'),
-            ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(plataforma.nome, style: Textos.nomeDoJogo),
+              Text(switch (plataforma) {
+                Plataforma.steam => 'Jogos, horas e conquistas',
+                Plataforma.xbox => 'Jogos que você já jogou',
+                _ => 'Você adiciona os jogos à mão, sem pontos',
+              }, style: Textos.pequeno),
+            ],
           ),
         ),
+        if (aoTocar case final aoTocar?)
+          Semantics(
+            label: plataforma.nome,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 116),
+              child: Pilula(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                cor: conectada ? Cores.cartao : Cores.lavanda,
+                corDoTexto: conectada ? Cores.texto : Cores.tinta,
+                aoTocar: aoTocar,
+                child: Text(conectada ? 'Conectada' : 'Conectar'),
+              ),
+            ),
+          ),
       ],
     ),
   );

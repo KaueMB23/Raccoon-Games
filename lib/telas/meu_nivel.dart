@@ -13,9 +13,7 @@ import '../tema/tema.dart';
 
 const _coresDasPlataformas = {
   Plataforma.steam: Cores.lavanda,
-  Plataforma.playstation: Color(0xFF8D6CD0),
   Plataforma.xbox: Cores.dourado,
-  Plataforma.epic: Color(0xFF9A8F9B),
 };
 
 class TelaMeuNivel extends StatelessWidget {
@@ -32,7 +30,7 @@ class TelaMeuNivel extends StatelessWidget {
         Text('Nível ${nivel.numero}', style: Textos.titulo),
         const SizedBox(height: 6),
         Text(
-          '${milhar(perfil.pontos)} pontos somando todas as contas',
+          '${milhar(perfil.pontos)} pontos somando Steam e Xbox',
           style: Textos.corpo.copyWith(fontSize: 17, color: Cores.textoSuave),
         ),
         const SizedBox(height: 12),
@@ -44,7 +42,8 @@ class TelaMeuNivel extends StatelessWidget {
         Text('Quanto mais rara, mais vale', style: Textos.secao),
         const SizedBox(height: 4),
         Text(
-          'Se repetir em outra plataforma, conta só uma vez.',
+          'Se repetir em outra plataforma, conta só uma vez. Jogos adicionados '
+          'à mão não dão pontos.',
           style: Textos.pequeno.copyWith(fontSize: 15),
         ),
         const SizedBox(height: 10),

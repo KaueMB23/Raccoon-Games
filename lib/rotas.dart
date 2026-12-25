@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'dados/estado.dart';
+import 'dados/modelos.dart';
+import 'telas/adicionar_jogo.dart';
 import 'telas/boas_vindas.dart';
 import 'telas/desejos.dart';
 import 'telas/detalhe_do_jogo.dart';
@@ -22,7 +24,15 @@ abstract final class Rotas {
   static const reviews = '/reviews';
   static const perfil = '/perfil';
 
-  static String jogo(String id) => '/jogos/$id';
+  static String jogo(String id) => '/jogos/jogo/$id';
+
+  /// Sem [plataforma], a pessoa escolhe na própria tela.
+  static String adicionar([Plataforma? plataforma]) => Uri(
+    path: '/jogos/adicionar',
+    queryParameters: plataforma == null
+        ? null
+        : {'plataforma': plataforma.name},
+  ).toString();
 
   /// Sem [jogo], a pessoa escolhe na própria tela.
   static String escrever([String? jogo]) => Uri(
@@ -73,15 +83,26 @@ GoRouter criarRotas({
                 builder: (_, _) => const TelaJogos(),
                 routes: [
                   GoRoute(
-                    path: ':id',
+                    path: 'adicionar',
+                    builder: (_, rota) => TelaAdicionarJogo(
+                      plataforma: Plataforma.semLigacao
+                          .where(
+                            (p) =>
+                                p.name ==
+                                rota.uri.queryParameters['plataforma'],
+                          )
+                          .firstOrNull,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'jogo/:id',
                     redirect: (context, rota) {
                       final id = rota.pathParameters['id'];
                       final existe = _estado(context).jogo(id) != null;
                       return existe ? null : Rotas.jogos;
                     },
-                    builder: (context, rota) => TelaDetalheDoJogo(
-                      jogo: _estado(context).jogo(rota.pathParameters['id'])!,
-                    ),
+                    builder: (_, rota) =>
+                        TelaDetalheDoJogo(id: rota.pathParameters['id']!),
                   ),
                 ],
               ),

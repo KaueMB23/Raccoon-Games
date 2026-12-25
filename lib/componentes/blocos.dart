@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../dados/modelos.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
+import 'fundos.dart';
 import 'icone.dart';
 
 /// Cartão com o contorno preto grosso do design.
@@ -58,17 +59,19 @@ class Cartao extends StatelessWidget {
   }
 }
 
-/// Capa do jogo com contorno.
+/// Capa do jogo com contorno. Sem [imagem], mostra a inicial do [nome].
 class Capa extends StatelessWidget {
   const Capa(
     this.imagem, {
     super.key,
+    required this.nome,
     this.largura = 54,
     this.altura = 72,
     this.raio = 8,
   });
 
-  final String imagem;
+  final String? imagem;
+  final String nome;
   final double largura;
   final double altura;
   final double raio;
@@ -84,11 +87,26 @@ class Capa extends StatelessWidget {
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(raio - larguraContorno),
-      child: SvgPicture.asset(
-        imagem,
-        fit: BoxFit.cover,
-        excludeFromSemantics: true,
-      ),
+      child: switch (imagem) {
+        final imagem? => SvgPicture.asset(
+          imagem,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+        ),
+        null => ExcludeSemantics(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const Positioned.fill(child: Xadrez()),
+              Text(
+                nome.characters.first.toUpperCase(),
+                textScaler: TextScaler.noScaling,
+                style: Textos.titulo.copyWith(fontSize: altura * .45),
+              ),
+            ],
+          ),
+        ),
+      },
     ),
   );
 }

@@ -1,15 +1,22 @@
 import 'package:flutter/foundation.dart';
 
 enum Plataforma {
-  steam('Steam', 'na'),
-  playstation('PlayStation', 'no'),
-  xbox('Xbox', 'no'),
-  epic('Epic', 'na');
+  steam('Steam', 'na', temLigacao: true),
+  playstation('PlayStation', 'no', temLigacao: false),
+  xbox('Xbox', 'no', temLigacao: true),
+  epic('Epic', 'na', temLigacao: false);
 
-  const Plataforma(this.nome, this._preposicao);
+  const Plataforma(this.nome, this._preposicao, {required this.temLigacao});
 
   final String nome;
   final String _preposicao;
+
+  /// O app lê jogos e conquistas da conta. Nas outras plataformas a pessoa
+  /// adiciona os jogos à mão, e eles não dão pontos de nível.
+  final bool temLigacao;
+
+  static final comLigacao = values.where((p) => p.temLigacao).toList();
+  static final semLigacao = values.where((p) => !p.temLigacao).toList();
 
   /// "na Steam", "no Xbox".
   String get onde => '$_preposicao $nome';
@@ -62,13 +69,35 @@ class Progresso {
   int get porcento => (fracao * 100).round();
 }
 
-/// O jogo em uma plataforma. Sem [progresso], a pessoa não tem o jogo nela.
+/// O jogo em uma plataforma.
+///
+/// Com [progresso], veio de uma conta ligada. Com [aMao], a pessoa mesma
+/// adicionou. Sem nenhum dos dois, ela não tem o jogo nesta plataforma.
 @immutable
 class Edicao {
-  const Edicao(this.plataforma, [this.progresso]);
+  const Edicao(this.plataforma, [this.progresso]) : aMao = false;
+
+  const Edicao.aMao(this.plataforma) : progresso = null, aMao = true;
 
   final Plataforma plataforma;
   final Progresso? progresso;
+  final bool aMao;
+
+  bool get minha => aMao || progresso != null;
+}
+
+/// O que se sabe do jogo além do nome. Jogos adicionados à mão não têm.
+@immutable
+class Ficha {
+  const Ficha({
+    required this.genero,
+    required this.ano,
+    required this.descricao,
+  });
+
+  final String genero;
+  final int ano;
+  final String descricao;
 }
 
 @immutable
@@ -76,24 +105,22 @@ class Jogo {
   const Jogo({
     required this.id,
     required this.nome,
-    required this.genero,
-    required this.ano,
-    required this.descricao,
-    required this.horas,
     required this.edicoes,
-    required this.capa,
+    this.ficha,
+    this.horas,
+    this.capa,
     this.cena,
     this.nota,
   });
 
   final String id;
   final String nome;
-  final String genero;
-  final int ano;
-  final String descricao;
-  final int horas;
   final List<Edicao> edicoes;
-  final String capa;
+  final Ficha? ficha;
+
+  /// Nulo quando nenhuma conta ligada informa o tempo de jogo.
+  final int? horas;
+  final String? capa;
 
   /// Imagem larga do topo da página do jogo. Sem ela, usa a [capa].
   final String? cena;
@@ -101,14 +128,14 @@ class Jogo {
   /// Média das reviews, de 1 a 5. Nula enquanto ninguém avaliou.
   final double? nota;
 
-  bool get exclusivo => edicoes.length == 1;
+  /// Sem [ficha] não dá para saber se o jogo também saiu em outro lugar.
+  bool get exclusivo => ficha != null && edicoes.length == 1;
 
-  Iterable<Edicao> get minhasEdicoes =>
-      edicoes.where((e) => e.progresso != null);
+  Iterable<Edicao> get minhasEdicoes => edicoes.where((e) => e.minha);
 
   /// A edição em que a pessoa está mais perto de completar o jogo.
   Edicao get edicaoPrincipal => minhasEdicoes.reduce(
-    (a, b) => b.progresso!.fracao > a.progresso!.fracao ? b : a,
+    (a, b) => (b.progresso?.fracao ?? -1) > (a.progresso?.fracao ?? -1) ? b : a,
   );
 
   bool estaEm(Plataforma plataforma) =>
@@ -119,13 +146,24 @@ class Jogo {
   Plataforma? jaContouEm(Edicao edicao, Conquista conquista) {
     for (final outra in minhasEdicoes) {
       if (outra.plataforma == edicao.plataforma) return null;
-      final repetida = outra.progresso!.conquistas.any(
-        (c) => c.nome == conquista.nome,
-      );
+      final repetida =
+          outra.progresso?.conquistas.any((c) => c.nome == conquista.nome) ??
+          false;
       if (repetida) return outra.plataforma;
     }
     return null;
   }
+
+  Jogo comEdicoes(List<Edicao> novas) => Jogo(
+    id: id,
+    nome: nome,
+    edicoes: novas,
+    ficha: ficha,
+    horas: horas,
+    capa: capa,
+    cena: cena,
+    nota: nota,
+  );
 }
 
 @immutable
@@ -176,11 +214,11 @@ class Review {
     required this.autor,
     required this.nivelDoAutor,
     required this.jogo,
-    required this.capa,
     required this.plataforma,
-    required this.horas,
     required this.nota,
     required this.texto,
+    this.capa,
+    this.horas,
     this.uteis = 0,
     this.minha = false,
     this.spoiler = false,
@@ -190,9 +228,9 @@ class Review {
   final String autor;
   final int nivelDoAutor;
   final String jogo;
-  final String capa;
+  final String? capa;
   final Plataforma plataforma;
-  final int horas;
+  final int? horas;
 
   /// De 1 a 5 patas.
   final int nota;
@@ -230,6 +268,8 @@ class Perfil {
 
   /// Dono do app, o único que pode destacar a própria review.
   final bool criador;
+
+  /// Só entram plataformas com ligação.
   final Map<Plataforma, int> pontosPorPlataforma;
   final Map<Raridade, int> conquistasPorRaridade;
 

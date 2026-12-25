@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../componentes/blocos.dart';
+import '../componentes/campo.dart';
 import '../componentes/icone.dart';
 import '../componentes/painel_de_plataformas.dart';
 import '../dados/estado.dart';
@@ -10,13 +11,6 @@ import '../dados/modelos.dart';
 import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
-
-const _ordemDosFiltros = [
-  Plataforma.steam,
-  Plataforma.playstation,
-  Plataforma.xbox,
-  Plataforma.epic,
-];
 
 class TelaJogos extends StatefulWidget {
   const TelaJogos({super.key});
@@ -48,7 +42,7 @@ class _TelaJogosState extends State<TelaJogos> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 margemDaTela,
-                20,
+                16,
                 margemDaTela,
                 0,
               ),
@@ -56,8 +50,22 @@ class _TelaJogosState extends State<TelaJogos> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 14,
                 children: [
-                  Text('Jogos', style: Textos.titulo),
-                  _CampoDeBusca(aoDigitar: (t) => setState(() => _busca = t)),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Jogos', style: Textos.titulo)),
+                      Pilula(
+                        cor: Cores.texto,
+                        aoTocar: () => context.go(Rotas.adicionar()),
+                        child: const Text('Adicionar'),
+                      ),
+                    ],
+                  ),
+                  Campo(
+                    dica: 'Buscar nos seus jogos',
+                    icone: Icones.buscar,
+                    acao: TextInputAction.search,
+                    aoDigitar: (t) => setState(() => _busca = t),
+                  ),
                 ],
               ),
             ),
@@ -77,7 +85,7 @@ class _TelaJogosState extends State<TelaJogos> {
                     escolhido: _conta == null,
                     aoTocar: () => setState(() => _conta = null),
                   ),
-                  for (final plataforma in _ordemDosFiltros)
+                  for (final plataforma in Plataforma.values)
                     Filtro(
                       texto: plataforma.nome,
                       plataforma: plataforma,
@@ -138,49 +146,6 @@ class _TelaJogosState extends State<TelaJogos> {
   }
 }
 
-class _CampoDeBusca extends StatelessWidget {
-  const _CampoDeBusca({required this.aoDigitar});
-
-  final ValueChanged<String> aoDigitar;
-
-  @override
-  Widget build(BuildContext context) {
-    final borda = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(width: larguraContorno),
-    );
-    return TextField(
-      onChanged: aoDigitar,
-      textInputAction: TextInputAction.search,
-      style: Textos.corpo,
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: Cores.cartao,
-        hintText: 'Buscar em todas as contas',
-        hintStyle: Textos.corpo.copyWith(color: Cores.textoSuave),
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        isDense: true,
-        prefixIcon: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 14, right: 10),
-            child: Icone(Icones.buscar, tamanho: 22, cor: Cores.textoSuave),
-          ),
-        ),
-        prefixIconConstraints: const BoxConstraints(),
-        enabledBorder: borda,
-        focusedBorder: borda.copyWith(
-          borderSide: const BorderSide(
-            width: larguraContorno,
-            color: Cores.lavanda,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _LinhaDoJogo extends StatelessWidget {
   const _LinhaDoJogo(this.jogo, {super.key, required this.aoTocar});
 
@@ -189,7 +154,7 @@ class _LinhaDoJogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progresso = jogo.edicaoPrincipal.progresso!;
+    final progresso = jogo.edicaoPrincipal.progresso;
     return Semantics(
       button: true,
       child: InkWell(
@@ -202,7 +167,7 @@ class _LinhaDoJogo extends StatelessWidget {
           child: Row(
             spacing: 14,
             children: [
-              Capa(jogo.capa),
+              Capa(jogo.capa, nome: jogo.nome),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,29 +179,33 @@ class _LinhaDoJogo extends StatelessWidget {
                       children: [
                         for (final edicao in jogo.minhasEdicoes)
                           NomeDaPlataforma(edicao.plataforma),
-                        Text('${jogo.horas} h', style: Textos.pequeno),
+                        if (jogo.horas case final horas?)
+                          Text('$horas h', style: Textos.pequeno),
                       ],
                     ),
-                    Row(
-                      spacing: 10,
-                      children: [
-                        Expanded(child: Barra(progresso.fracao)),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 42),
-                          child: Text(
-                            '${progresso.ganhas}/${progresso.total}',
-                            semanticsLabel:
-                                '${progresso.ganhas} de ${progresso.total} '
-                                'conquistas',
-                            textAlign: TextAlign.right,
-                            style: Textos.pequeno.copyWith(
-                              color: Cores.texto,
-                              fontWeight: FontWeight.w600,
+                    if (progresso == null)
+                      Text('Adicionado à mão', style: Textos.pequeno)
+                    else
+                      Row(
+                        spacing: 10,
+                        children: [
+                          Expanded(child: Barra(progresso.fracao)),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 42),
+                            child: Text(
+                              '${progresso.ganhas}/${progresso.total}',
+                              semanticsLabel:
+                                  '${progresso.ganhas} de ${progresso.total} '
+                                  'conquistas',
+                              textAlign: TextAlign.right,
+                              style: Textos.pequeno.copyWith(
+                                color: Cores.texto,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -288,6 +257,7 @@ class _DescricaoDoJogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ficha = jogo.ficha;
     final suave = Textos.corpo.copyWith(color: Cores.textoSuave);
     return Stack(
       children: [
@@ -306,7 +276,13 @@ class _DescricaoDoJogo extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 16,
                 children: [
-                  Capa(jogo.capa, largura: 81, altura: 108, raio: 12),
+                  Capa(
+                    jogo.capa,
+                    nome: jogo.nome,
+                    largura: 81,
+                    altura: 108,
+                    raio: 12,
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,16 +298,23 @@ class _DescricaoDoJogo extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Text('${jogo.genero}, ${jogo.ano}', style: suave),
-                        Text('${jogo.horas} h jogadas', style: suave),
+                        if (ficha != null)
+                          Text('${ficha.genero}, ${ficha.ano}', style: suave),
+                        if (jogo.horas case final horas?)
+                          Text('$horas h jogadas', style: suave),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-              Text(jogo.descricao, style: Textos.corpo.copyWith(height: 1.4)),
-              const SizedBox(height: 16),
+              if (ficha != null) ...[
+                Text(
+                  ficha.descricao,
+                  style: Textos.corpo.copyWith(height: 1.4),
+                ),
+                const SizedBox(height: 16),
+              ],
               PainelDePlataformas(
                 jogo: jogo,
                 corDosCartoes: Cores.fundo,
