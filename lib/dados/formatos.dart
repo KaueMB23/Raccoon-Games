@@ -1,0 +1,24 @@
+/// 13270 vira "13.270".
+String milhar(int valor) =>
+    valor.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '.');
+
+/// 129990 centavos viram "R$ 1.299,90".
+String reais(int centavos) {
+  final resto = (centavos % 100).toString().padLeft(2, '0');
+  return 'R\$ ${milhar(centavos ~/ 100)},$resto';
+}
+
+/// 4.2 vira "4,2".
+String umaCasa(double valor) => valor.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Tira acentos e maiúsculas, para "orbita" achar "Última Órbita".
+String paraBusca(String texto) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const para = 'aaaaaeeeeiiiiooooouuuucn';
+  final saida = StringBuffer();
+  for (final letra in texto.trim().toLowerCase().split('')) {
+    final i = de.indexOf(letra);
+    saida.write(i < 0 ? letra : para[i]);
+  }
+  return saida.toString();
+}
