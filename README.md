@@ -4,12 +4,14 @@ App Android que junta seus jogos de Steam, Xbox, PlayStation e Epic em um lugar
 só: lista de jogos, lista de desejos com link para a loja, reviews e um nível
 único somando as conquistas.
 
-As contas da Steam e do Xbox são ligadas de verdade: jogos, conquistas e nível vêm
-delas, e a lista de desejos vem da Steam. Do Xbox só aparecem os jogos que a pessoa
-já abriu. Jogos de PlayStation e Epic são adicionados à mão e não dão pontos de
-nível.
+As contas da Steam, do Xbox e do PlayStation são ligadas de verdade: jogos, conquistas
+e nível vêm delas, e a lista de desejos vem da Steam. Do Xbox e do PlayStation só
+aparecem os jogos que a pessoa já abriu. Os da Epic são adicionados à mão e não dão
+pontos de nível. Os do PlayStation também podem ser, por quem não quer ligar a conta.
 
-A conta no app é a da Steam, e o Xbox é ligado a ela no Perfil. Nela ficam guardados os amigos, as reviews e os jogos
+A conta no app é a da Steam, e as outras são ligadas a ela no Perfil. O PlayStation não
+tem login para outros aplicativos: a pessoa diz o ID online, deixa o histórico de jogos
+visível e prova que a conta é dela com um código no perfil. Na da Steam ficam guardados os amigos, as reviews e os jogos
 adicionados à mão, para nada se perder ao trocar de celular. Todo mundo vê nome,
 foto, nível, conquistas, casos encerrados e reviews dos outros. A lista de jogos só
 aparece para amigos ou se a pessoa deixar o perfil público.

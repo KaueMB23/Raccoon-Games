@@ -15,6 +15,7 @@ import '../tema/tema.dart';
 const _coresDasPlataformas = {
   Plataforma.steam: Cores.lavanda,
   Plataforma.xbox: Cores.dourado,
+  Plataforma.playstation: Cores.texto,
 };
 
 class TelaMeuNivel extends StatelessWidget {
@@ -35,7 +36,7 @@ class TelaMeuNivel extends StatelessWidget {
           [final unica] => '${milhar(perfil.pontos)} pontos ${unica.onde}',
           final varias =>
             '${milhar(perfil.pontos)} pontos somando '
-                '${varias.map((p) => p.nome).join(' e ')}',
+                '${emLista([for (final p in varias) p.nome])}',
         }, style: Textos.corpo.copyWith(fontSize: 17, color: Cores.textoSuave)),
         const SizedBox(height: 12),
         CartaoDosRanks(nivel.rank),

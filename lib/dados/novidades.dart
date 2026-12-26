@@ -84,16 +84,21 @@ class JaVisto {
   required DateTime agora,
 }) {
   final nivel = Nivel.dosPontos(biblioteca.perfil.pontos);
+  // Enquanto os jogos de uma conta nova chegam, o nível sobe sem ser novidade.
+  final chegando = {
+    for (final conta in biblioteca.contas)
+      if (conta.chegando) conta.plataforma,
+  };
   final contas = {
     ...?antes?.contas,
     Plataforma.steam,
     // Uma conta sem pontos pode estar só esperando a primeira leitura.
     for (final MapEntry(key: plataforma, value: pontos)
         in biblioteca.perfil.pontosPorPlataforma.entries)
-      if (pontos > 0) plataforma,
+      if (pontos > 0 && !chegando.contains(plataforma)) plataforma,
   };
   final contasAntes = antes?.contas ?? const <Plataforma>{};
-  final nivelAntes = contas.length > contasAntes.length
+  final nivelAntes = contas.length > contasAntes.length || chegando.isNotEmpty
       ? max(antes?.nivel ?? 0, nivel.numero)
       : antes!.nivel;
 

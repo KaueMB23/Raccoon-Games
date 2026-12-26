@@ -4,21 +4,30 @@ import 'nivel.dart';
 
 enum Plataforma {
   steam('Steam', 'na', temLigacao: true),
-  playstation('PlayStation', 'no', temLigacao: false),
+  playstation('PlayStation', 'no', temLigacao: true, entraAMao: true),
   xbox('Xbox', 'no', temLigacao: true),
-  epic('Epic', 'na', temLigacao: false);
+  epic('Epic', 'na', entraAMao: true);
 
-  const Plataforma(this.nome, this._preposicao, {required this.temLigacao});
+  const Plataforma(
+    this.nome,
+    this._preposicao, {
+    this.temLigacao = false,
+    this.entraAMao = false,
+  });
 
   final String nome;
   final String _preposicao;
 
-  /// O app lê jogos e conquistas da conta. Nas outras plataformas a pessoa
-  /// adiciona os jogos à mão, e eles não dão pontos de nível.
+  /// O app lê jogos e conquistas da conta.
   final bool temLigacao;
+
+  /// A pessoa pode adicionar os jogos à mão, e eles não dão pontos de nível. No
+  /// PlayStation, para quem não quer ligar a conta.
+  final bool entraAMao;
 
   static final comLigacao = values.where((p) => p.temLigacao).toList();
   static final semLigacao = values.where((p) => !p.temLigacao).toList();
+  static final aMao = values.where((p) => p.entraAMao).toList();
 
   /// "na Steam", "no Xbox".
   String get onde => '$_preposicao $nome';
@@ -103,7 +112,7 @@ class Edicao {
 
   final Plataforma plataforma;
 
-  /// Só as do Xbox têm. Na Steam, é o id do próprio [Jogo].
+  /// Na Steam não vem, porque é o id do próprio [Jogo].
   final String? id;
   final Progresso? progresso;
   final bool aMao;
@@ -448,13 +457,21 @@ class Denuncia {
 
 @immutable
 class ContaLigada {
-  const ContaLigada(this.plataforma, this.situacao, {this.vencida = false});
+  const ContaLigada(
+    this.plataforma,
+    this.situacao, {
+    this.vencida = false,
+    this.chegando = false,
+  });
 
   final Plataforma plataforma;
   final String situacao;
 
   /// O acesso venceu: os pontos ficam salvos, mas é preciso reconectar.
   final bool vencida;
+
+  /// O servidor ainda está lendo os jogos dela pela primeira vez.
+  final bool chegando;
 }
 
 @immutable

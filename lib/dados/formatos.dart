@@ -29,6 +29,11 @@ String horario(DateTime hora) =>
 /// 4.2 vira "4,2".
 String umaCasa(double valor) => valor.toStringAsFixed(1).replaceAll('.', ',');
 
+/// "Steam, Xbox e PlayStation".
+String emLista(List<String> nomes) => nomes.length < 2
+    ? nomes.join()
+    : '${nomes.take(nomes.length - 1).join(', ')} e ${nomes.last}';
+
 /// Tira acentos e maiúsculas, para "orbita" achar "Última Órbita".
 String paraBusca(String texto) {
   const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';

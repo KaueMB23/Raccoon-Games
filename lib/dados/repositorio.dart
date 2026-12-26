@@ -6,6 +6,10 @@ import 'modelos.dart';
 /// ar depois de uma denúncia.
 typedef Situacao = ({bool publicado, Set<String> foraDoAr});
 
+/// Sem [ligada], a pessoa ainda precisa provar que a conta é dela: escrever
+/// [codigo] no perfil da PSN e pedir de novo.
+typedef LigacaoDoPlayStation = ({bool ligada, String nome, String codigo});
+
 /// De onde vêm os dados do app: as contas de verdade (steam.dart) ou o exemplo
 /// (exemplo.dart).
 ///
@@ -27,8 +31,11 @@ abstract interface class Repositorio {
   /// Falso se a pessoa desistiu no meio.
   Future<bool> ligarXbox();
 
-  /// Apaga do servidor os jogos e o acesso que vieram do Xbox.
-  Future<void> desligarXbox();
+  /// Liga o PlayStation de quem usa o ID online [nome], se for mesmo da pessoa.
+  Future<LigacaoDoPlayStation> ligarPlayStation(String nome);
+
+  /// Apaga do servidor os jogos e o acesso que vieram de [plataforma].
+  Future<void> desligar(Plataforma plataforma);
 
   /// Esquece a conta ligada e, se der, encerra a sessão dela no servidor.
   Future<void> sair();

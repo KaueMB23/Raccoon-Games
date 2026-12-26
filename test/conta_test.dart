@@ -45,7 +45,8 @@ void main() {
     await abrirAba(tester, 'Perfil');
     expect(find.text('Téo Teste'), findsOneWidget);
     expect(find.text('Conectada'), findsOneWidget);
-    expect(find.text('Ainda não ligada'), findsOneWidget);
+    // O PlayStation e o Xbox.
+    expect(find.text('Ainda não ligada'), findsNWidgets(2));
     // Espera o aviso do login recusado sair da frente do botão.
     await tester.pumpAndSettle(const Duration(seconds: 5));
     await tester.ensureVisible(find.text('Sair da conta'));

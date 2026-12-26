@@ -288,6 +288,72 @@ class ServidorFalso {
     ],
   };
 
+  /// A pessoa já escreveu o código no perfil dela da PSN.
+  bool codigoNoPerfil = false;
+
+  /// Entra em [conta] quando a pessoa liga o PlayStation: um jogo que ela também
+  /// tem na Steam, um que ela tem no Xbox e um só de lá.
+  final playstation = <String, Object?>{
+    'nome': 'Teo_PS',
+    'fechada': false,
+    'parada': false,
+    'faltaLer': 0,
+    'pontos': 150,
+    'pontosAcimaDoLimite': 0,
+    'conquistasPorRaridade': {
+      'ultraRara': 1,
+      'rara': 0,
+      'incomum': 0,
+      'comum': 0,
+    },
+    'recentes': [
+      {
+        'nome': 'Platina',
+        'raridade': 'ultraRara',
+        'ganhaEm': 1900000000,
+        'jogo': 'Ilha',
+      },
+    ],
+    'cacadas': <Object>[],
+    'jogos': [
+      {
+        'id': 'NPWR1_00',
+        'steam': null,
+        'nome': 'Ilha',
+        'minutos': 180,
+        'capa': null,
+        'aberto': 1900000000,
+        'total': 1,
+        'conquistas': [
+          {'nome': 'Platina', 'raridade': 'ultraRara'},
+        ],
+      },
+      {
+        'id': 'NPWR2_00',
+        'steam': 10,
+        'nome': 'GATO QUÂNTICO',
+        'minutos': null,
+        'capa': null,
+        'aberto': 1600000000,
+        'total': 5,
+        'conquistas': [
+          {'nome': 'Miau', 'raridade': 'comum'},
+        ],
+      },
+      {
+        'id': 'NPWR3_00',
+        'steam': null,
+        'xbox': '900',
+        'nome': 'FOGUETE',
+        'minutos': null,
+        'capa': null,
+        'aberto': 1500000000,
+        'total': 2,
+        'conquistas': <Object>[],
+      },
+    ],
+  };
+
   Future<http.Response> _responder(http.Request pedido) async {
     final caminho = pedido.url.path;
     pedidos.add(caminho);
@@ -311,6 +377,15 @@ class ServidorFalso {
           ? xbox
           : null;
       return _json({});
+    }
+    if (caminho == '/playstation') {
+      final ligada = pedido.method == 'PUT' && codigoNoPerfil;
+      conta['playstation'] = ligada ? playstation : null;
+      return _json({
+        'ligada': ligada,
+        'nome': 'Teo_PS',
+        'codigo': 'raccoon482913',
+      });
     }
     if (_daPessoa(pedido) case final resposta?) return resposta;
     return switch (caminho) {
@@ -339,6 +414,16 @@ class ServidorFalso {
         'cena': null,
         'faltam': [
           {'nome': 'Pouso', 'raridade': 'rara', 'comoGanhar': 'Pouse'},
+        ],
+      }),
+      '/playstation/NPWR1_00' || '/playstation/NPWR3_00' => _json({
+        'nome': 'Ilha',
+        'genero': null,
+        'ano': null,
+        'descricao': null,
+        'cena': null,
+        'faltam': [
+          {'nome': 'Secreto', 'raridade': 'rara', 'comoGanhar': null},
         ],
       }),
       '/jogos/30' => _json({

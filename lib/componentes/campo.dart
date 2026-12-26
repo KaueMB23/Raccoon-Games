@@ -18,6 +18,7 @@ class Campo extends StatelessWidget {
     this.linhas = 1,
     this.limite,
     this.acao,
+    this.corrigir = true,
   });
 
   final String dica;
@@ -38,6 +39,10 @@ class Campo extends StatelessWidget {
   final int? limite;
   final TextInputAction? acao;
 
+  /// O teclado sugere palavras e começa com maiúscula. Atrapalha em um nome de
+  /// usuário.
+  final bool corrigir;
+
   @override
   Widget build(BuildContext context) {
     final borda = OutlineInputBorder(
@@ -55,7 +60,11 @@ class Campo extends StatelessWidget {
       inputFormatters: [
         if (limite != null) LengthLimitingTextInputFormatter(limite),
       ],
-      textCapitalization: TextCapitalization.sentences,
+      autocorrect: corrigir,
+      enableSuggestions: corrigir,
+      textCapitalization: corrigir
+          ? TextCapitalization.sentences
+          : TextCapitalization.none,
       style: Textos.corpo,
       decoration: InputDecoration(
         filled: true,
