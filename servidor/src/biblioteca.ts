@@ -1,4 +1,6 @@
-import type { Guardada, JogoDoXbox } from './conta_xbox.ts';
+import type { GuardadaDoPlayStation } from './conta_playstation.ts';
+import type { Guardada } from './conta_xbox.ts';
+import type { JogoDaConta as JogoDeOutraConta } from './contas.ts';
 import { ErroDoApp, perfilPrivado } from './erros.ts';
 import { paraBusca, type Resumo } from './pessoas.ts';
 import { LIMITE_POR_JOGO, PONTOS, raridadeDe, somar, type Raridade } from './raridade.ts';
@@ -101,44 +103,81 @@ async function lerProgresso(steam: Steam, conta: string, jogos: JogoDaConta[]) {
 
 type Biblioteca = Awaited<ReturnType<typeof lerBiblioteca>>;
 
+/** Um jogo que já contou pontos: o número dele no app e o que valeu até aqui. */
+interface Conhecido {
+  mesmo: MesmoJogo;
+  pontos: number;
+  conquistas: Set<string>;
+}
+
+/** O jogo da conta que veio antes, na Steam ou, se a pessoa não o tem lá, no Xbox. */
+interface MesmoJogo {
+  steam: number | null;
+  xbox?: string;
+}
+
+const SO_AQUI: MesmoJogo = { steam: null };
+
 /**
- * O que a conta do Xbox acrescenta à da Steam. O mesmo jogo nas duas divide um
- * limite de pontos só, e a mesma conquista vale uma vez, na Steam. Nenhuma das
- * lojas diz que dois jogos são o mesmo, então vale o nome.
+ * O que as contas do Xbox e do PlayStation acrescentam à da Steam, nesta ordem. O
+ * mesmo jogo em várias divide um limite de pontos só, e a mesma conquista vale uma
+ * vez, na primeira. Nenhuma das lojas diz que dois jogos são o mesmo, então vale o
+ * nome.
  */
-export function somarXbox({ jogos: daSteam }: Biblioteca, { jogos, ...conta }: Guardada) {
-  const conhecidos = new Map<string, { steam: number | null; pontos: number; conquistas: Set<string> }>();
+export function somarContas(
+  { jogos: daSteam }: Biblioteca,
+  xbox: Guardada | null,
+  playstation: GuardadaDoPlayStation | null,
+) {
+  const conhecidos = new Map<string, Conhecido>();
   // Do fim para o começo: com nomes repetidos, fica o jogo aberto há menos tempo.
   for (const { id, nome, conquistas } of daSteam.toReversed()) {
     conhecidos.set(nomeSolto(nome), {
-      steam: id,
+      mesmo: { steam: id },
       pontos: Math.min(somar(conquistas), LIMITE_POR_JOGO),
       conquistas: new Set(conquistas.map((c) => c.nome)),
     });
   }
+  return {
+    xbox: xbox && { ...xbox, ...somarConta(conhecidos, xbox.jogos, (id) => ({ steam: null, xbox: id })) },
+    playstation: playstation && { ...playstation, ...somarConta(conhecidos, playstation.jogos) },
+  };
+}
 
+function somarConta(
+  conhecidos: Map<string, Conhecido>,
+  jogos: JogoDeOutraConta[],
+  /** Como as próximas contas vão achar um jogo que só apareceu nesta. */
+  novo: (id: string) => MesmoJogo = () => SO_AQUI,
+) {
   const conquistasPorRaridade = { ultraRara: 0, rara: 0, incomum: 0, comum: 0 };
   let pontos = 0;
   let pontosAcimaDoLimite = 0;
+  const jaVistos = new Set<string>();
   const juntos = jogos.map((jogo) => {
     const nome = nomeSolto(jogo.nome);
-    const mesmo = conhecidos.get(nome) ?? { steam: null, pontos: 0, conquistas: new Set() };
-    const novas = jogo.conquistas.filter((c) => !mesmo.conquistas.has(c.nome));
-    const contam = Math.min(somar(novas), LIMITE_POR_JOGO - mesmo.pontos);
+    const antes = conhecidos.get(nome) ?? {
+      mesmo: novo(jogo.id),
+      pontos: 0,
+      conquistas: new Set<string>(),
+    };
+    // O app mostra um jogo por plataforma: outra edição na mesma fica separada.
+    const mesmo = conhecidos.has(nome) && !jaVistos.has(nome) ? antes.mesmo : SO_AQUI;
+    jaVistos.add(nome);
+    const novas = jogo.conquistas.filter((c) => !antes.conquistas.has(c.nome));
+    const contam = Math.min(somar(novas), LIMITE_POR_JOGO - antes.pontos);
     pontos += contam;
     pontosAcimaDoLimite += somar(novas) - contam;
     for (const { nome, raridade } of novas) {
       conquistasPorRaridade[raridade]++;
-      mesmo.conquistas.add(nome);
+      antes.conquistas.add(nome);
     }
-    // O app mostra um jogo por plataforma: outra edição no Xbox fica separada.
-    conhecidos.set(nome, { ...mesmo, steam: null, pontos: mesmo.pontos + contam });
-    const sobra = LIMITE_POR_JOGO - mesmo.pontos - contam;
-    return { jogo, novas, steam: mesmo.steam, sobra, jaTem: mesmo.conquistas };
+    conhecidos.set(nome, { ...antes, pontos: antes.pontos + contam });
+    const sobra = LIMITE_POR_JOGO - antes.pontos - contam;
+    return { jogo, novas, mesmo, sobra, jaTem: antes.conquistas };
   });
 
   return {
-    ...conta,
     pontos,
     pontosAcimaDoLimite,
     conquistasPorRaridade,
@@ -157,24 +196,38 @@ export function somarXbox({ jogos: daSteam }: Biblioteca, { jogos, ...conta }: G
         const pontos = Math.min(somar(conquistas), sobra);
         return pontos > 0 ? [{ id: jogo.id, pontos, conquistas }] : [];
       }),
-    jogos: juntos.map(({ jogo: { sugestoes, conquistas, ...jogo }, steam }) => ({
+    jogos: juntos.map(({ jogo: { sugestoes, conquistas, ...jogo }, mesmo }) => ({
       ...jogo,
-      /** O número do mesmo jogo na Steam da pessoa, se ela o tem lá. */
-      steam,
+      ...mesmo,
       conquistas: conquistas.map(({ nome, raridade }): Conquista => ({ nome, raridade })),
     })),
   };
 }
 
-/** Os jogos do Xbox de outra pessoa, como `lerJogosDe` da Steam. */
-export function jogosDoXboxDe(guardada: Guardada | null, daSteam: { id: number; nome: string }[]) {
-  const naSteam = new Map(daSteam.toReversed().map((j) => [nomeSolto(j.nome), j.id]));
-  return (guardada?.jogos ?? []).map(({ aberto, sugestoes, conquistas, ...jogo }: JogoDoXbox) => {
-    const nome = nomeSolto(jogo.nome);
-    const steam = naSteam.get(nome) ?? null;
-    naSteam.delete(nome);
-    return { ...jogo, steam, ganhas: conquistas.length };
-  });
+/** Os jogos do Xbox e do PlayStation de outra pessoa, como `lerJogosDe` da Steam. */
+export function jogosDasContasDe(
+  daSteam: { id: number; nome: string }[],
+  xbox: Guardada | null,
+  playstation: GuardadaDoPlayStation | null,
+) {
+  const conhecidos = new Map<string, MesmoJogo>(
+    daSteam.toReversed().map((j) => [nomeSolto(j.nome), { steam: j.id }]),
+  );
+  const juntar = (jogos: JogoDeOutraConta[], novo: (id: string) => MesmoJogo) => {
+    const daqui = new Map<string, MesmoJogo>();
+    const juntos = jogos.map(({ aberto, sugestoes, conquistas, ...jogo }) => {
+      const nome = nomeSolto(jogo.nome);
+      const mesmo = daqui.has(nome) ? SO_AQUI : (conhecidos.get(nome) ?? SO_AQUI);
+      if (!daqui.has(nome)) daqui.set(nome, conhecidos.get(nome) ?? novo(jogo.id));
+      return { ...jogo, ...mesmo, ganhas: conquistas.length };
+    });
+    for (const [nome, mesmo] of daqui) conhecidos.set(nome, mesmo);
+    return juntos;
+  };
+  return {
+    xbox: juntar(xbox?.jogos ?? [], (id) => ({ steam: null, xbox: id })),
+    playstation: juntar(playstation?.jogos ?? [], () => SO_AQUI),
+  };
 }
 
 /** Só letras e números: uma loja escreve "Jogo®: Parte 2" e a outra, "Jogo - Parte 2". */
@@ -183,22 +236,31 @@ export const nomeSolto = (nome: string) => paraBusca(nome).replace(/[^\p{L}\p{N}
 const completo = (jogo: { total: number; conquistas: unknown[] }) =>
   jogo.total > 0 && jogo.conquistas.length >= jogo.total;
 
-/** A parte da biblioteca que todo mundo vê, com o Xbox de quem o ligou. */
+/** A parte da biblioteca que todo mundo vê, com as contas que a pessoa ligou. */
 export function resumoDe(
   { perfil, pontos, conquistasPorRaridade, jogos }: Biblioteca,
-  xbox: ReturnType<typeof somarXbox> | null,
+  { xbox, playstation }: ReturnType<typeof somarContas>,
 ): Resumo {
-  const completosNaSteam = new Set(jogos.filter(completo).map((j) => j.id));
-  const casosNoXbox = (xbox?.jogos ?? []).filter(
-    (j) => completo(j) && !(j.steam !== null && completosNaSteam.has(j.steam)),
-  );
+  const contas = [xbox, playstation].filter((conta) => conta !== null);
+  // Um jogo completo em duas contas é um caso só.
+  const casos = new Set([
+    ...jogos.filter(completo).map((j) => `steam ${j.id}`),
+    ...(xbox?.jogos ?? []).filter(completo).map((j) => casoDe(j) ?? `xbox ${j.id}`),
+    ...(playstation?.jogos ?? []).filter(completo).map((j) => casoDe(j) ?? `playstation ${j.id}`),
+  ]);
   return {
     ...perfil,
-    pontos: pontos + (xbox?.pontos ?? 0),
-    conquistas: quantas(conquistasPorRaridade) + (xbox ? quantas(xbox.conquistasPorRaridade) : 0),
-    casos: completosNaSteam.size + casosNoXbox.length,
+    pontos: contas.reduce((soma, conta) => soma + conta.pontos, pontos),
+    conquistas: contas.reduce(
+      (soma, conta) => soma + quantas(conta.conquistasPorRaridade),
+      quantas(conquistasPorRaridade),
+    ),
+    casos: casos.size,
   };
 }
+
+const casoDe = ({ steam, xbox }: MesmoJogo) =>
+  steam !== null ? `steam ${steam}` : xbox !== undefined ? `xbox ${xbox}` : null;
 
 const quantas = (porRaridade: Record<Raridade, number>) =>
   Object.values(porRaridade).reduce((soma, n) => soma + n, 0);

@@ -23,11 +23,8 @@ enum SituacaoDoJogo implements Opcao {
   bool vale(Jogo jogo) {
     final progresso = jogo.edicaoPrincipal.progresso;
     // Jogos antigos da Steam podem ter conquistas e nenhuma hora.
-    // O Xbox só lista os que a pessoa já abriu, mesmo sem dizer as horas.
     final nuncaJogado =
-        jogo.horas == null &&
-        progresso?.ganhas == 0 &&
-        !jogo.estaEm(Plataforma.xbox);
+        jogo.horas == null && progresso?.ganhas == 0 && !_foiAberto(jogo);
     return switch (this) {
       todos => true,
       nuncaJogados => nuncaJogado,
@@ -36,6 +33,11 @@ enum SituacaoDoJogo implements Opcao {
     };
   }
 }
+
+/// Fora da Steam, as contas só listam os jogos que a pessoa já abriu, mesmo sem
+/// dizer as horas.
+bool _foiAberto(Jogo jogo) =>
+    jogo.minhasEdicoes.any((e) => !e.aMao && e.plataforma != Plataforma.steam);
 
 enum OrdemDosJogos implements Opcao {
   /// Como a conta manda: do último jogo aberto ao mais antigo.

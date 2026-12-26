@@ -1,6 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mock } from 'node:test';
-import servidor, { ContaXbox, Pessoas, type Ambiente } from '../src/index.ts';
+import servidor, {
+  ContaDaSony,
+  ContaPlayStation,
+  ContaXbox,
+  Pessoas,
+  type Ambiente,
+} from '../src/index.ts';
 import { assinar } from '../src/assinatura.ts';
 
 export const CONTA = '76561190000000001';
@@ -19,51 +25,87 @@ function pessoasNaMemoria(): Pessoas {
   return new Pessoas({ storage: { sql: { exec } } } as never, {} as never);
 }
 
-/** O que cada conta do Xbox guarda, pelo número da Steam. */
-export const guardadoDoXbox = new Map<string, Map<string, unknown>>();
-const contasXbox = new Map<string, ContaXbox>();
+/** Os objetos de uma das classes, cada um com o que guarda e a hora do alarme. */
+class Objetos<T extends object> {
+  readonly guardado = new Map<string, Map<string, unknown>>();
+  readonly alarmes = new Map<string, number>();
+  readonly #vivos = new Map<string, T>();
+  readonly #criar: (contexto: never) => T;
 
-/** Como a Cloudflare faz de tempos em tempos: só sobra o que está guardado. */
-export const adormecerXbox = () => contasXbox.clear();
+  constructor(criar: (contexto: never) => T) {
+    this.#criar = criar;
+  }
 
-function contaXbox(nome: string): ContaXbox {
-  const guardado = guardadoDoXbox.get(nome) ?? new Map<string, unknown>();
-  guardadoDoXbox.set(nome, guardado);
-  const kv = {
-    get: (chave: string) => structuredClone(guardado.get(chave)),
-    put: (chave: string, valor: unknown) => void guardado.set(chave, structuredClone(valor)),
-    delete: (chave: string) => guardado.delete(chave),
-    list: ({ prefix }: { prefix: string }) =>
-      [...guardado].filter(([chave]) => chave.startsWith(prefix)).map((par) => structuredClone(par)),
-  };
-  const contexto = { storage: { kv, deleteAll: async () => guardado.clear() } };
-  const conta = contasXbox.get(nome) ?? new ContaXbox(contexto as never, ambiente);
-  contasXbox.set(nome, conta);
-  return conta;
+  /** Como a Cloudflare faz de tempos em tempos: só sobra o que está guardado. */
+  adormecer = () => this.#vivos.clear();
+
+  esquecer() {
+    this.adormecer();
+    this.guardado.clear();
+    this.alarmes.clear();
+  }
+
+  getByName = (nome: string) => comoNaCloudflare(this.#objeto(nome));
+
+  /** Toca o alarme de `nome`, se ele estiver marcado para agora. Falso se não. */
+  async tocar(nome: string): Promise<boolean> {
+    if (!(this.alarmes.get(nome)! <= Date.now())) return false;
+    this.alarmes.delete(nome);
+    await (this.#objeto(nome) as { alarm: () => Promise<void> }).alarm();
+    return true;
+  }
+
+  #objeto(nome: string): T {
+    const guardado = this.guardado.get(nome) ?? new Map<string, unknown>();
+    this.guardado.set(nome, guardado);
+    const kv = {
+      get: (chave: string) => structuredClone(guardado.get(chave)),
+      put: (chave: string, valor: unknown) => void guardado.set(chave, structuredClone(valor)),
+      delete: (chave: string) => guardado.delete(chave),
+      list: ({ prefix }: { prefix: string }) =>
+        [...guardado].filter(([chave]) => chave.startsWith(prefix)).map((par) => structuredClone(par)),
+    };
+    const storage = {
+      kv,
+      deleteAll: async () => guardado.clear(),
+      setAlarm: async (quando: number) => void this.alarmes.set(nome, quando),
+      deleteAlarm: async () => void this.alarmes.delete(nome),
+    };
+    const objeto = this.#vivos.get(nome) ?? this.#criar({ storage } as never);
+    this.#vivos.set(nome, objeto);
+    return objeto;
+  }
 }
+
+export const contasXbox = new Objetos((contexto) => new ContaXbox(contexto, ambiente));
+export const contasPlayStation = new Objetos((contexto) => new ContaPlayStation(contexto, ambiente));
+export const contaDaSony = new Objetos((contexto) => new ContaDaSony(contexto, ambiente));
 
 let pessoas = pessoasNaMemoria();
 export const esquecerPessoas = () => {
   pessoas = pessoasNaMemoria();
-  contasXbox.clear();
-  guardadoDoXbox.clear();
+  for (const objetos of [contasXbox, contasPlayStation, contaDaSony]) objetos.esquecer();
 };
 
 /** Chamar o objeto de verdade é sempre assíncrono, e o que passa é copiado. */
-const comoNaCloudflare = <T extends object>(objeto: T) =>
-  new Proxy(objeto, {
+function comoNaCloudflare<T extends object>(objeto: T): T {
+  return new Proxy(objeto, {
     get: (alvo, nome) => async (...valores: unknown[]) =>
       structuredClone(await (alvo[nome as keyof T] as (...v: unknown[]) => unknown).apply(alvo, valores)),
   });
+}
 
-const ambiente = {
+export const ambiente = {
   CHAVE_STEAM: 'chave-de-teste',
   SEGREDO_DA_SESSAO: SEGREDO,
   APP_DO_XBOX: 'app-de-teste',
   SEGREDO_DO_XBOX: 'segredo-do-app',
   LIMITE: { limit: async () => ({ success: permitido }) },
   PESSOAS: { getByName: () => comoNaCloudflare(pessoas) },
-  XBOX: { getByName: (nome: string) => comoNaCloudflare(contaXbox(nome)) },
+  CODIGO_DA_PSN: 'codigo-da-conta',
+  XBOX: contasXbox,
+  PLAYSTATION: contasPlayStation,
+  SONY: contaDaSony,
 } as unknown as Ambiente;
 
 export const chamar = (caminho: string, opcoes?: RequestInit, mudancas?: { [N in keyof Ambiente]?: unknown }) =>

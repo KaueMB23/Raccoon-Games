@@ -18,8 +18,8 @@ import 'repositorio.dart';
 /// Abre uma página fora do app e devolve o endereço que o trouxe de volta.
 typedef AbrirPagina = Future<String> Function(Uri pagina);
 
-/// Lê a conta Steam da pessoa pelo servidor do app (pasta servidor/), junto com a
-/// do Xbox, se ela ligou uma.
+/// Lê a conta Steam da pessoa pelo servidor do app (pasta servidor/), junto com as
+/// do Xbox e do PlayStation, se ela as ligou.
 class RepositorioSteam implements Repositorio {
   RepositorioSteam(
     this._servidor, {
@@ -73,7 +73,22 @@ class RepositorioSteam implements Repositorio {
   }
 
   @override
-  Future<void> desligarXbox() => _pedirDaConta('DELETE', '/xbox');
+  Future<LigacaoDoPlayStation> ligarPlayStation(String nome) async {
+    final ligacao = await _pedirDaConta(
+      'PUT',
+      '/playstation',
+      corpo: {'nome': nome},
+    ) as Map;
+    return (
+      ligada: ligacao['ligada'] as bool,
+      nome: ligacao['nome'] as String,
+      codigo: ligacao['codigo'] as String,
+    );
+  }
+
+  @override
+  Future<void> desligar(Plataforma plataforma) =>
+      _pedirDaConta('DELETE', '/${plataforma.name}');
 
   /// Abre a página de login de [dona] e devolve o que o servidor precisa para
   /// confirmar. Nulo se a pessoa desistiu.
@@ -145,9 +160,9 @@ class RepositorioSteam implements Repositorio {
     ErroDeDados? falha;
     for (final edicao in jogo.minhasEdicoes.toList().reversed) {
       if (edicao.progresso == null) continue;
-      final caminho = edicao.plataforma == Plataforma.xbox
-          ? '/xbox/${edicao.id}'
-          : '/jogos/${jogo.id}';
+      final caminho = edicao.plataforma == Plataforma.steam
+          ? '/jogos/${jogo.id}'
+          : '/${edicao.plataforma.name}/${edicao.id}';
       try {
         final detalhes = await _pedirDaConta('GET', caminho) as Map;
         lidos.add(detalhesDoJogo(edicao.plataforma, detalhes));
@@ -354,16 +369,22 @@ class RepositorioSteam implements Repositorio {
 Biblioteca bibliotecaDasContas(Map conta, List desejos, DateTime agora) {
   // O servidor pode demorar uns minutos a mais que o app para atualizar.
   final xbox = conta['xbox'] as Map?;
-  final contas = {Plataforma.steam: conta, Plataforma.xbox: ?xbox};
-  final jogos = _jogosDasContas(
-    conta['jogos'] as List,
-    xbox?['jogos'] as List? ?? const [],
-  );
+  final playstation = conta['playstation'] as Map?;
+  final contas = {
+    Plataforma.steam: conta,
+    Plataforma.xbox: ?xbox,
+    Plataforma.playstation: ?playstation,
+  };
+  final criador = conta['perfil']['criador'] == true;
+  final jogos = _jogosDasContas({
+    for (final MapEntry(key: plataforma, value: conta) in contas.entries)
+      plataforma: conta['jogos'] as List,
+  });
   return Biblioteca(
     perfil: Perfil(
       nome: conta['perfil']['nome'] as String,
       foto: conta['perfil']['foto'] as String?,
-      criador: conta['perfil']['criador'] == true,
+      criador: criador,
       pontosPorPlataforma: {
         for (final MapEntry(key: plataforma, value: conta) in contas.entries)
           plataforma: conta['pontos'] as int,
@@ -388,6 +409,8 @@ Biblioteca bibliotecaDasContas(Map conta, List desejos, DateTime agora) {
     contas: [
       ContaLigada(Plataforma.steam, 'Atualizada às ${horario(agora)}'),
       if (xbox != null) _contaDoXbox(xbox),
+      if (playstation != null)
+        _contaDoPlayStation(playstation, criador: criador),
     ],
   );
 }
@@ -401,6 +424,28 @@ ContaLigada _contaDoXbox(Map xbox) {
     1 => 'Falta ler 1 jogo. Puxe a tela para baixo',
     _ => 'Faltam ler $faltaLer jogos. Puxe a tela para baixo',
   }, vencida: vencida);
+}
+
+ContaLigada _contaDoPlayStation(Map conta, {required bool criador}) {
+  final fechada = conta['fechada'] as bool;
+  final parada = conta['parada'] as bool;
+  final faltaLer = conta['faltaLer'] as int;
+  return ContaLigada(
+    Plataforma.playstation,
+    switch (faltaLer) {
+      _ when fechada => 'Seu histórico de jogos está fechado na PSN',
+      // Só quem cuida do servidor consegue resolver.
+      _ when parada && criador =>
+        'A conta da PSN do app não entra mais. Troque o CODIGO_DA_PSN na '
+            'Cloudflare',
+      _ when parada => 'A leitura está parada. Seus pontos continuam',
+      0 => conta['nome'] as String,
+      1 => 'Lendo seus jogos: falta 1. Ele chega sozinho',
+      _ => 'Lendo seus jogos: faltam $faltaLer. Eles chegam sozinhos',
+    },
+    vencida: fechada,
+    chegando: faltaLer > 0 && !fechada && !parada,
+  );
 }
 
 /// Quantas conquistas recentes mostrar somando todas as contas.
@@ -443,7 +488,7 @@ List<Cacada> _cacadas(Map<Plataforma, Map> contas, List<Jogo> jogos) => [
     ].firstOrNull,
 ];
 
-/// Lê a resposta de /jogos/{id} ou de /xbox/{id} do servidor.
+/// Lê a resposta de /jogos/{id}, /xbox/{id} ou /playstation/{id} do servidor.
 Detalhes detalhesDoJogo(Plataforma plataforma, Map jogo) => Detalhes(
   plataforma: plataforma,
   ficha: Ficha(
@@ -509,10 +554,11 @@ int? _horas(int? minutos) =>
 
 /// Lê a resposta de /pessoas/{id}/jogos: os das contas e os adicionados à mão.
 List<Jogo> _jogosDeOutra(Map resposta) {
-  final jogos = _jogosDasContas(
-    resposta['jogos'] as List,
-    resposta['xbox'] as List? ?? const [],
-  );
+  final jogos = _jogosDasContas({
+    Plataforma.steam: resposta['jogos'] as List,
+    Plataforma.xbox: resposta['xbox'] as List? ?? const [],
+    Plataforma.playstation: resposta['playstation'] as List? ?? const [],
+  });
   for (final aMao in resposta['aMao'] as List) {
     final nome = aMao['nome'] as String;
     for (final plataforma in aMao['plataformas'] as List) {
@@ -527,22 +573,25 @@ List<Jogo> _jogosDeOutra(Map resposta) {
   return jogos;
 }
 
-/// Junta em um só o jogo que está nas duas contas. Quem diz que é o mesmo é o
-/// servidor, em "steam". Do último jogo aberto ao mais antigo.
-List<Jogo> _jogosDasContas(List daSteam, List doXbox) {
-  final nasDuas = {
-    for (final jogo in doXbox.cast<Map>())
-      if (jogo['steam'] case final int steam) steam: jogo,
-  };
+/// Junta em um só o jogo que está em mais de uma conta, com a Steam primeiro. Quem
+/// diz que é o mesmo é o servidor, em "steam" e em "xbox". Do último jogo aberto ao
+/// mais antigo.
+List<Jogo> _jogosDasContas(Map<Plataforma, List> contas) {
+  final juntos = <String, Map<Plataforma, Map>>{};
+  for (final MapEntry(key: plataforma, value: jogos) in contas.entries) {
+    for (final jogo in jogos.cast<Map>()) {
+      final id = switch (jogo) {
+        _ when plataforma == Plataforma.steam => '${jogo['id']}',
+        {'steam': final int daSteam} => '$daSteam',
+        {'xbox': final String doXbox} => 'xbox-$doXbox',
+        _ => '${plataforma.name}-${jogo['id']}',
+      };
+      (juntos[id] ??= {})[plataforma] = jogo;
+    }
+  }
   final jogos = [
-    for (final jogo in daSteam.cast<Map>())
-      _jogo('${jogo['id']}', {
-        Plataforma.steam: jogo,
-        Plataforma.xbox: ?nasDuas[jogo['id']],
-      }),
-    for (final jogo in doXbox.cast<Map>())
-      if (jogo['steam'] == null)
-        _jogo('xbox-${jogo['id']}', {Plataforma.xbox: jogo}),
+    for (final MapEntry(key: id, value: contas) in juntos.entries)
+      _jogo(id, contas),
   ];
   // Mantém a ordem da conta entre os jogos que nunca foram abertos.
   mergeSort(jogos, compare: (a, b) => b.$1 - a.$1);
@@ -569,7 +618,7 @@ List<Jogo> _jogosDasContas(List daSteam, List doXbox) {
           Edicao.daConta(
             plataforma,
             _progresso(jogo),
-            id: plataforma == Plataforma.xbox ? '${jogo['id']}' : null,
+            id: plataforma == Plataforma.steam ? null : '${jogo['id']}',
           ),
       ],
     ),

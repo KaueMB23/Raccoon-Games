@@ -142,7 +142,7 @@ void main() {
       await tocar('Desligar');
       await tocar('Desligar');
       expect(estado.jogo('xbox-900'), isNull);
-      expect(find.text('Ainda não ligada'), findsOneWidget);
+      expect(find.text('Ainda não ligada'), findsNWidgets(2));
     });
   }
 
@@ -152,7 +152,7 @@ void main() {
       repositorio: ServidorFalso(contaLigada: false).repositorio,
     );
     await abrirAba(tester, 'Perfil');
-    expect(find.text('Conecte a Steam antes'), findsOneWidget);
+    expect(find.text('Conecte a Steam antes'), findsNWidgets(2));
     expect(find.text('Conectar'), findsOneWidget);
   });
 }

@@ -25,7 +25,11 @@ class RepositorioExemplo implements Repositorio {
   Future<bool> ligarXbox() async => true;
 
   @override
-  Future<void> desligarXbox() async {}
+  Future<LigacaoDoPlayStation> ligarPlayStation(String nome) async =>
+      (ligada: true, nome: nome, codigo: 'raccoon123456');
+
+  @override
+  Future<void> desligar(Plataforma plataforma) async {}
 
   @override
   Future<void> sair() async {}

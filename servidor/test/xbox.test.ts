@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { resumo } from '../src/assinatura.ts';
 import {
-  adormecerXbox,
   chamar,
   comSessao,
   CONTA,
+  contasXbox,
   esquecerPessoas,
   fingirSteam,
-  guardadoDoXbox,
 } from './apoio.ts';
 
 beforeEach(() => void esquecerPessoas());
@@ -149,7 +148,7 @@ test('ligar troca o código com o segredo do app e tranca a renovação', async 
   const troca = pedidos.find((p) => p.url.pathname.endsWith('/token'))!.opcoes!.body as URLSearchParams;
   assert.equal(troca.get('code_verifier'), 's');
   assert.equal(troca.get('redirect_uri'), 'https://servidor.teste/xbox/volta');
-  const guardado = JSON.stringify(guardadoDoXbox.get(CONTA)!.get('conta'));
+  const guardado = JSON.stringify(contasXbox.guardado.get(CONTA)!.get('conta'));
   assert.ok(!guardado.includes('renovacao-1') && !guardado.includes('entrada'));
 });
 
@@ -168,7 +167,7 @@ test('ligar explica por que o Xbox recusou', async (t) => {
 test('sem o Xbox ligado, a biblioteca vem com ele nulo e nada é guardado', async () => {
   fingirSteam(steam());
   assert.equal((await ler('/biblioteca')).dados.xbox, null);
-  assert.equal(guardadoDoXbox.get(CONTA)!.size, 0);
+  assert.equal(contasXbox.guardado.get(CONTA)!.size, 0);
 });
 
 test('a biblioteca soma o Xbox sem repetir conquista da Steam', async () => {
@@ -260,16 +259,16 @@ test('entra de novo com a renovação e avisa quando ela não vale mais', async 
   conta['/token'] = () => ({ access_token: 'entrada', refresh_token: `renovacao-${++vez}` });
   const pedidos = fingirSteam({ ...conta, ...steam() });
   await ligar();
-  adormecerXbox();
+  contasXbox.adormecer();
   await ler('/biblioteca');
-  adormecerXbox();
+  contasXbox.adormecer();
   await ler('/biblioteca');
   const renovacoes = pedidos
     .filter((p) => p.url.pathname.endsWith('/token'))
     .map((p) => (p.opcoes!.body as URLSearchParams).get('refresh_token'));
   assert.deepEqual(renovacoes, [null, 'renovacao-1', 'renovacao-2']);
 
-  adormecerXbox();
+  contasXbox.adormecer();
   const antigo = globalThis.fetch;
   mock.method(globalThis, 'fetch', async (endereco: string, opcoes?: RequestInit) =>
     endereco.includes('/token')
@@ -345,8 +344,8 @@ test('desligar o Xbox ou apagar a conta apaga o que veio dele', async () => {
     esquecerPessoas();
     await ligar();
     await ler('/biblioteca');
-    assert.ok(guardadoDoXbox.get(CONTA)!.size > 0);
+    assert.ok(contasXbox.guardado.get(CONTA)!.size > 0);
     assert.equal((await ler(caminho, { method: 'DELETE' })).status, 200);
-    assert.equal(guardadoDoXbox.get(CONTA)!.size, 0, caminho);
+    assert.equal(contasXbox.guardado.get(CONTA)!.size, 0, caminho);
   }
 });

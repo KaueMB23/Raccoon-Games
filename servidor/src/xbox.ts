@@ -1,3 +1,4 @@
+import { segundos, type ConquistaLida } from './contas.ts';
 import { xboxForaDoAr } from './erros.ts';
 import type { Acesso } from './microsoft.ts';
 
@@ -34,15 +35,7 @@ export interface Titulo {
   } | null;
 }
 
-export interface ConquistaDoXbox {
-  nome: string;
-  comoGanhar: string | null;
-  secreta: boolean;
-  /** Dos jogadores que a ganharam. Nulo se o Xbox não disser. */
-  porcento: number | null;
-  /** Em segundos. Zero se foi ganha sem internet, e nulo se ainda falta. */
-  ganhaEm: number | null;
-}
+export type ConquistaDoXbox = ConquistaLida;
 
 /** O que os dois formatos de conquista têm igual. */
 interface Conquista {
@@ -243,10 +236,6 @@ const ler = (c: Conquista, ganhaEm: number | null): ConquistaDoXbox => ({
   porcento: c.rarity?.currentPercentage ?? null,
   ganhaEm,
 });
-
-/** O Xbox usa anos como 1753 quando não sabe a data. */
-export const segundos = (data: string | undefined) =>
-  Math.max(0, Math.floor(Date.parse(data ?? '') / 1000) || 0);
 
 /** A capa em pé, se houver. O app só abre endereços com https. */
 export function capaDoXbox({ images, displayImage }: Titulo): string | null {

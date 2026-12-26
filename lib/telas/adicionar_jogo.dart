@@ -9,7 +9,7 @@ import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 
-/// Põe na lista um jogo de uma plataforma que o app não consegue ler.
+/// Põe na lista um jogo que o app não lê de nenhuma conta.
 class TelaAdicionarJogo extends StatefulWidget {
   const TelaAdicionarJogo({super.key, this.plataforma});
 
@@ -21,8 +21,7 @@ class TelaAdicionarJogo extends StatefulWidget {
 
 class _TelaAdicionarJogoState extends State<TelaAdicionarJogo> {
   final _nome = TextEditingController();
-  late Plataforma _plataforma =
-      widget.plataforma ?? Plataforma.semLigacao.first;
+  late Plataforma _plataforma = widget.plataforma ?? Plataforma.aMao.first;
 
   @override
   void dispose() {
@@ -52,8 +51,8 @@ class _TelaAdicionarJogoState extends State<TelaAdicionarJogo> {
       Text('Adicionar jogo', style: Textos.titulo),
       const SizedBox(height: 6),
       Text(
-        'O app ainda não consegue ler PlayStation e Epic. Os jogos que você '
-        'adicionar entram na lista, mas não dão pontos de nível.',
+        'Os jogos que você adicionar entram na lista, mas não dão pontos de '
+        'nível. Para ganhar os do PlayStation, ligue sua conta no Perfil.',
         style: Textos.corpo.copyWith(color: Cores.textoSuave),
       ),
       const SizedBox(height: 20),
@@ -63,7 +62,7 @@ class _TelaAdicionarJogoState extends State<TelaAdicionarJogo> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final plataforma in Plataforma.semLigacao)
+          for (final plataforma in Plataforma.aMao)
             Filtro(
               texto: plataforma.nome,
               plataforma: plataforma,

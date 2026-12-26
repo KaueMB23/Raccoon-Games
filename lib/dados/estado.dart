@@ -198,9 +198,17 @@ class EstadoDoApp extends ChangeNotifier {
     return true;
   }
 
-  /// Tira os jogos e os pontos que vieram do Xbox.
-  Future<void> desligarXbox() async {
-    await _repositorio.desligarXbox();
+  /// Liga o PlayStation de quem usa o ID online [nome] e soma os jogos dele, ou
+  /// devolve o código que falta pôr no perfil da PSN.
+  Future<LigacaoDoPlayStation> ligarPlayStation(String nome) async {
+    final ligacao = await _repositorio.ligarPlayStation(nome);
+    if (ligacao.ligada) unawaited(atualizar());
+    return ligacao;
+  }
+
+  /// Tira os jogos e os pontos que vieram de [plataforma].
+  Future<void> desligar(Plataforma plataforma) async {
+    await _repositorio.desligar(plataforma);
     await atualizar();
   }
 

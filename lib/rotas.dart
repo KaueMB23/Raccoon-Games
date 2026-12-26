@@ -16,6 +16,7 @@ import 'telas/detalhe_do_jogo.dart';
 import 'telas/escrever_review.dart';
 import 'telas/inicio.dart';
 import 'telas/jogos.dart';
+import 'telas/ligar_playstation.dart';
 import 'telas/meu_nivel.dart';
 import 'telas/moldura_das_abas.dart';
 import 'telas/perfil.dart';
@@ -34,6 +35,7 @@ abstract final class Rotas {
   static const perfil = '/perfil';
   static const casos = '/perfil/casos';
   static const amigos = '/perfil/amigos';
+  static const ligarPlayStation = '/perfil/playstation';
 
   /// A tela dos amigos com o teclado já aberto para buscar.
   static const adicionarAmigo = '$amigos?buscar=1';
@@ -138,7 +140,7 @@ GoRouter criarRotas({
                   GoRoute(
                     path: 'adicionar',
                     builder: (_, rota) => TelaAdicionarJogo(
-                      plataforma: Plataforma.semLigacao
+                      plataforma: Plataforma.aMao
                           .where(
                             (p) =>
                                 p.name ==
@@ -195,6 +197,10 @@ GoRouter criarRotas({
                     path: 'casos',
                     builder: (_, _) => const TelaCasosEncerrados(),
                     routes: [_rotaDoJogo(seNaoExistir: Rotas.casos)],
+                  ),
+                  GoRoute(
+                    path: 'playstation',
+                    builder: (_, _) => const TelaLigarPlayStation(),
                   ),
                   GoRoute(
                     path: 'amigos',

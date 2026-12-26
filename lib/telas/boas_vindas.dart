@@ -164,6 +164,7 @@ class _LinhaDaPlataforma extends StatelessWidget {
               Text(switch (plataforma) {
                 Plataforma.steam => 'Jogos, horas e conquistas',
                 Plataforma.xbox => 'Jogos que você já jogou',
+                Plataforma.playstation => 'Jogos e troféus',
                 _ => 'Você adiciona os jogos à mão, sem pontos',
               }, style: Textos.pequeno),
             ],

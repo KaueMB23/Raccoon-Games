@@ -72,7 +72,7 @@ class TelaPerfil extends StatelessWidget {
               ],
               const SizedBox(height: 24),
               Text('Jogos adicionados à mão', style: Textos.secao),
-              for (final plataforma in Plataforma.semLigacao) ...[
+              for (final plataforma in Plataforma.aMao) ...[
                 _LinhaDeJogosAMao(
                   plataforma,
                   quantos: estado.quantosAMao(plataforma),
@@ -186,8 +186,8 @@ class _ApagarConta extends StatelessWidget {
           titulo: 'Apagar sua conta?',
           texto:
               'Seu perfil, seus amigos, suas reviews e os jogos adicionados à '
-              'mão somem do Raccoon Games para sempre. Suas contas da Steam e '
-              'do Xbox não mudam.',
+              'mão somem do Raccoon Games para sempre. Suas contas da Steam, do '
+              'Xbox e do PlayStation não mudam.',
           sim: 'Apagar',
         );
         if (confirmou && context.mounted) await tentar(context, apagar);
@@ -320,7 +320,7 @@ class _LinhaDaConta extends StatelessWidget {
   /// Nula se a pessoa ainda não ligou a conta.
   final ContaLigada? conta;
 
-  /// A conta no app é a da Steam, então o Xbox só entra depois dela.
+  /// A conta no app é a da Steam, então as outras só entram depois dela.
   final bool podeLigar;
 
   @override
@@ -344,13 +344,9 @@ class _LinhaDaConta extends StatelessWidget {
           ),
         ),
         if (conta == null || conta!.vencida) ...[
-          if (podeLigar)
-            BotaoDeConectar(
-              plataforma: plataforma,
-              texto: conta == null ? 'Conectar' : 'Reconectar',
-            ),
-        ] else if (plataforma == Plataforma.xbox)
-          const _DesligarXbox()
+          if (podeLigar) _botaoDeLigar(context),
+        ] else if (plataforma != Plataforma.steam)
+          _Desligar(plataforma)
         else
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -369,10 +365,24 @@ class _LinhaDaConta extends StatelessWidget {
       ],
     ),
   );
+
+  Widget _botaoDeLigar(BuildContext context) {
+    final texto = conta == null ? 'Conectar' : 'Reconectar';
+    // O PlayStation não tem página de login: a pessoa segue uns passos no app.
+    return plataforma == Plataforma.playstation
+        ? Pilula(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            aoTocar: () => context.go(Rotas.ligarPlayStation),
+            child: Text(texto),
+          )
+        : BotaoDeConectar(plataforma: plataforma, texto: texto);
+  }
 }
 
-class _DesligarXbox extends StatelessWidget {
-  const _DesligarXbox();
+class _Desligar extends StatelessWidget {
+  const _Desligar(this.plataforma);
+
+  final Plataforma plataforma;
 
   @override
   Widget build(BuildContext context) => UmDeCadaVez(
@@ -382,14 +392,14 @@ class _DesligarXbox extends StatelessWidget {
         final estado = EstadoDoApp.ler(context);
         final confirmou = await confirmar(
           context,
-          titulo: 'Desligar o Xbox?',
+          titulo: 'Desligar o ${plataforma.nome}?',
           texto:
               'Os jogos e os pontos que vieram dele saem do seu nível. Se ligar '
               'de novo, eles voltam.',
           sim: 'Desligar',
         );
         if (confirmou && context.mounted) {
-          await tentar(context, estado.desligarXbox);
+          await tentar(context, () => estado.desligar(plataforma));
         }
       }),
     ),

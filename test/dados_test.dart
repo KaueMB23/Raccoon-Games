@@ -85,6 +85,14 @@ void main() {
     expect(porRaridade - perfil.pontosAcimaDoLimite, perfil.pontos);
   });
 
+  test('junta os nomes das contas em uma frase', () {
+    expect(emLista(['Steam']), 'Steam');
+    expect(
+      emLista(['Steam', 'Xbox', 'PlayStation']),
+      'Steam, Xbox e PlayStation',
+    );
+  });
+
   test('só contas ligadas dão pontos', () async {
     final biblioteca = await RepositorioExemplo().carregar();
     expect(
@@ -93,7 +101,12 @@ void main() {
     );
     for (final jogo in biblioteca.jogos) {
       for (final edicao in jogo.minhasEdicoes) {
-        expect(edicao.aMao, !edicao.plataforma.temLigacao, reason: jogo.nome);
+        final plataforma = edicao.plataforma;
+        expect(
+          edicao.aMao ? plataforma.entraAMao : plataforma.temLigacao,
+          isTrue,
+          reason: jogo.nome,
+        );
       }
     }
   });

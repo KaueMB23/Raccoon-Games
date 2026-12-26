@@ -112,6 +112,7 @@ test('biblioteca soma os pontos de todos os jogos', async () => {
       { id: 10, nome: 'Antigo', minutos: 0, capa: null, aberto: 0, total: 0, conquistas: [] },
     ],
     xbox: null,
+    playstation: null,
   });
   for (const { url, opcoes } of pedidos) {
     assert.equal((opcoes?.headers as Record<string, string>)['x-webapi-key'], 'chave-de-teste');

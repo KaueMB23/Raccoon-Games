@@ -1,15 +1,22 @@
 import { DurableObject } from 'cloudflare:workers';
 import { destrancar, trancar } from './assinatura.ts';
+import {
+  asQueFaltam,
+  responder,
+  segundos,
+  separar,
+  VALIDADE_DO_JOGO,
+  type JogoDaConta,
+  type Resposta,
+} from './contas.ts';
 import { ErroDoApp, semXbox, xboxDesligado } from './erros.ts';
 import type { Ambiente } from './index.ts';
 import { agora } from './login.ts';
 import { entrarNoXbox, renovar, trocarCodigo, type Acesso, type Cadastro } from './microsoft.ts';
-import { PONTOS, raridadeDe, type Raridade } from './raridade.ts';
 import {
   capaDoXbox,
   doXbox360,
   imagemDoXbox,
-  segundos,
   Xbox,
   type ConquistaDoXbox,
   type Titulo,
@@ -18,28 +25,10 @@ import {
 /** O app desiste em 30 segundos, e a leitura da Steam corre junto. */
 const ESPERA = 20_000;
 
-/** A raridade muda com o tempo, então os jogos parados também são relidos. */
-const VALIDADE_DO_JOGO = 30 * 24 * 60 * 60;
-
 /** Mude se [JogoDoXbox] mudar, para os jogos guardados serem lidos de novo. */
 const FORMATO = 1;
 
-/** Quantas conquistas por fazer guardar de cada jogo, para as caçadas. */
-const SUGESTOES = 6;
-
-export interface JogoDoXbox {
-  id: string;
-  nome: string;
-  capa: string | null;
-  /** Nulos se o jogo não conta o tempo. */
-  minutos: number | null;
-  /** Quando a pessoa abriu pela última vez, em segundos. */
-  aberto: number;
-  total: number;
-  conquistas: { nome: string; raridade: Raridade; ganhaEm: number }[];
-  /** As que mais compensam tentar, da melhor para a pior. */
-  sugestoes: { nome: string; raridade: Raridade; comoGanhar: string }[];
-}
+export type JogoDoXbox = JogoDaConta;
 
 export interface Guardada {
   gamertag: string;
@@ -49,24 +38,6 @@ export interface Guardada {
   faltaLer: number;
   /** Do último aberto ao mais antigo. */
   jogos: JogoDoXbox[];
-}
-
-/** Um erro lançado aqui dentro chega lá fora sem o código dele. Assim ele vai. */
-export type Resposta<T> = { certo: T } | { erro: { status: number; codigo: string; mensagem: string } };
-
-export function abrir<T>(resposta: Resposta<T>): T {
-  if ('certo' in resposta) return resposta.certo;
-  const { status, codigo, mensagem } = resposta.erro;
-  throw new ErroDoApp(status, codigo, mensagem);
-}
-
-async function responder<T>(fazer: () => Promise<T>): Promise<Resposta<T>> {
-  try {
-    return { certo: await fazer() };
-  } catch (erro) {
-    if (!(erro instanceof ErroDoApp)) throw erro;
-    return { erro: { status: erro.status, codigo: erro.codigo, mensagem: erro.message } };
-  }
 }
 
 interface Conta {
@@ -164,13 +135,7 @@ export class ContaXbox extends DurableObject<Ambiente> {
         ano: ano > 1970 && ano < 2100 ? ano : null,
         descricao: (detail?.shortDescription || detail?.description)?.trim() || null,
         cena: imagemDoXbox(titulo.images, ['SuperHeroArt', 'TitledHeroArt']),
-        faltam: (todas ?? [])
-          .filter((c) => c.ganhaEm === null)
-          .map(({ nome, comoGanhar, secreta, porcento }) => ({
-            nome,
-            raridade: raridadeDe(porcento ?? 100),
-            comoGanhar: secreta ? null : comoGanhar,
-          })),
+        faltam: asQueFaltam(todas ?? []),
       };
     });
   }
@@ -281,22 +246,12 @@ const versaoDe = ({ achievement, titleHistory }: Titulo) =>
     achievement?.totalGamerscore,
   ].join('|');
 
-function paraJogo(titulo: Titulo, lidas: ConquistaDoXbox[]): Omit<JogoDoXbox, 'minutos'> {
-  const comRaridade = lidas.map((c) => ({ ...c, raridade: raridadeDe(c.porcento ?? 100) }));
-  return {
-    id: titulo.titleId,
-    nome: titulo.name,
-    capa: capaDoXbox(titulo),
-    aberto: segundos(titulo.titleHistory?.lastTimePlayed),
-    // Só os jogos do Xbox 360 dizem o total, e deles só vêm as ganhas.
-    total: doXbox360(titulo) ? titulo.achievement!.totalAchievements : lidas.length,
-    conquistas: comRaridade.flatMap(({ nome, raridade, ganhaEm }) =>
-      ganhaEm === null ? [] : [{ nome, raridade, ganhaEm }],
-    ),
-    sugestoes: comRaridade
-      .filter((c) => c.ganhaEm === null && !c.secreta && c.comoGanhar && c.porcento)
-      .sort((a, b) => PONTOS[b.raridade] * b.porcento! - PONTOS[a.raridade] * a.porcento!)
-      .slice(0, SUGESTOES)
-      .map(({ nome, raridade, comoGanhar }) => ({ nome, raridade, comoGanhar: comoGanhar! })),
-  };
-}
+const paraJogo = (titulo: Titulo, lidas: ConquistaDoXbox[]): Omit<JogoDoXbox, 'minutos'> => ({
+  id: titulo.titleId,
+  nome: titulo.name,
+  capa: capaDoXbox(titulo),
+  aberto: segundos(titulo.titleHistory?.lastTimePlayed),
+  // Só os jogos do Xbox 360 dizem o total, e deles só vêm as ganhas.
+  total: doXbox360(titulo) ? titulo.achievement!.totalAchievements : lidas.length,
+  ...separar(lidas),
+});
