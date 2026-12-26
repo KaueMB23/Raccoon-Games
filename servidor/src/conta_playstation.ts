@@ -207,12 +207,14 @@ export class ContaPlayStation extends DurableObject<Ambiente> {
       jogados?.delete(nome);
       const minutos = jogados ? (jogado?.minutos ?? null) : (antes?.minutos ?? null);
       const aberto = Math.max(titulo.aberto, jogado?.aberto ?? 0);
+      const { platina } = titulo;
       const novo = { ...titulo, aberto, minutos, versao: versaoDe(titulo) };
       if (antes?.versao !== novo.versao || antes.lido < agora() - VALIDADE_DO_JOGO) {
         if (titulo.ganhos > 0) fila.push(novo);
         else this.#guardarJogo(novo, []);
-      } else if (antes.aberto !== aberto || antes.minutos !== minutos) {
-        this.ctx.storage.kv.put<JogoGuardado>(`jogo:${titulo.id}`, { ...antes, aberto, minutos });
+      } else if (antes.aberto !== aberto || antes.minutos !== minutos || antes.platina !== platina) {
+        const jogo = { ...antes, aberto, minutos, platina };
+        this.ctx.storage.kv.put<JogoGuardado>(`jogo:${titulo.id}`, jogo);
       }
     }
     // Os que a pessoa escondeu na PSN somem daqui também.

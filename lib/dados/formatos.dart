@@ -12,7 +12,7 @@ String reais(int centavos) {
 String tempoDeJogo(int horas) =>
     horas == 0 ? 'Menos de 1 h' : '${milhar(horas)} h';
 
-/// Quantos jogos têm todas as conquistas: "2 casos encerrados".
+/// Quantos jogos a pessoa completou: "2 casos encerrados".
 String casosEncerrados(int quantos) => switch (quantos) {
   0 => 'Nenhum caso encerrado',
   1 => '1 caso encerrado',

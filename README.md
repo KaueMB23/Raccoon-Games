@@ -129,6 +129,11 @@ bloqueada, então nada de dados pessoais nele.
   conquista fácil. Completar um jogo comum costuma dar menos que isso.
 - Jogos adicionados à mão não contam.
 
+## Casos encerrados
+
+O carimbo de 100% é de quem fez todas as conquistas do jogo. No PlayStation, a platina
+já basta: ela pede tudo do jogo original, e a Sony soma os troféus de DLC no mesmo total.
+
 ## Créditos
 
 - Fonte [Gabarito](https://github.com/naipefoundry/gabarito), licença OFL

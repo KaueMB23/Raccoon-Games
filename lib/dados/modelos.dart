@@ -58,30 +58,43 @@ class Progresso {
   const Progresso({
     required this.ganhas,
     required this.total,
+    this.platina = false,
     this.conquistas = const [],
     this.faltam = const [],
   });
 
   final int ganhas;
   final int total;
+
+  /// Só no PlayStation. Ela pede tudo do jogo original, e a Sony soma no [total]
+  /// os troféus de DLC e de outros conteúdos que chegaram depois.
+  final bool platina;
   final List<Conquista> conquistas;
   final List<Conquista> faltam;
 
   /// Nem todo jogo tem conquistas.
   bool get semConquistas => total == 0;
 
-  /// Ganhou todas as conquistas do jogo.
-  bool get completo => !semConquistas && ganhas >= total;
+  /// Ganhou todas as conquistas do jogo, ou a platina dele.
+  bool get completo => platina || !semConquistas && ganhas >= total;
+
+  /// O jogo está completo, mas ainda há troféus de conteúdo extra por ganhar.
+  bool get faltaSoExtra => platina && ganhas < total;
 
   /// Quanto as conquistas valem juntas, sem contar o limite por jogo.
   int get pontos => conquistas.fold(0, (soma, c) => soma + c.raridade.pontos);
 
-  double get fracao => semConquistas ? 0 : ganhas / total;
+  double get fracao => completo
+      ? 1
+      : semConquistas
+      ? 0
+      : ganhas / total;
   int get porcento => (fracao * 100).round();
 
   Progresso comFaltam(List<Conquista> faltam) => Progresso(
     ganhas: ganhas,
     total: total,
+    platina: platina,
     conquistas: conquistas,
     faltam: faltam,
   );
@@ -330,6 +343,7 @@ class Review {
     this.horas,
     this.ganhas,
     this.total,
+    this.platina = false,
     this.uteis = 0,
     this.acheiUtil = false,
     this.minha = false,
@@ -353,9 +367,10 @@ class Review {
   /// Nas dos outros, quem preenche é o servidor, com o que a loja informa.
   final int? ganhas;
   final int? total;
+  final bool platina;
 
-  /// O autor tinha todas as conquistas do jogo.
-  bool get casoEncerrado => ganhas != null && ganhas == total;
+  /// O autor tinha todas as conquistas do jogo, ou a platina dele.
+  bool get casoEncerrado => platina || ganhas != null && ganhas == total;
 
   /// De 1 a 5 patas.
   final int nota;
@@ -389,6 +404,7 @@ class Review {
     horas: horas,
     ganhas: ganhas,
     total: total,
+    platina: platina,
     nota: nota,
     texto: texto,
     uteis: uteis,
@@ -527,7 +543,7 @@ class Pessoa {
   final int pontos;
   final int conquistas;
 
-  /// Jogos com todas as conquistas.
+  /// Jogos com todas as conquistas ou com a platina.
   final int casos;
   final Relacao relacao;
 

@@ -354,8 +354,8 @@ class EstadoDoApp extends ChangeNotifier {
     return null;
   }
 
-  /// Jogos em que a pessoa fez todas as conquistas. O mesmo jogo em duas
-  /// plataformas aparece uma vez só.
+  /// Jogos em que a pessoa fez todas as conquistas ou ganhou a platina. O mesmo
+  /// jogo em duas plataformas aparece uma vez só.
   List<Jogo> get casosEncerrados => [
     for (final jogo in _jogos)
       if (jogo.edicoes.any((e) => e.progresso?.completo ?? false)) jogo,

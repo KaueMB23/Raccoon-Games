@@ -111,6 +111,7 @@ class _TelaEscreverReviewState extends State<TelaEscreverReview> {
       horas: jogo.horas,
       ganhas: comConquistas ? progresso.ganhas : null,
       total: comConquistas ? progresso.total : null,
+      platina: progresso?.platina ?? false,
       nota: _nota,
       texto: texto,
       minha: true,

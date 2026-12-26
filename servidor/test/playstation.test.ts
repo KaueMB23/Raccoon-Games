@@ -35,7 +35,7 @@ const ler = async (caminho: string, opcoes?: RequestInit, conta?: string) => {
 const ligar = (nome = 'Guaxinim_PS', conta?: string) =>
   ler('/playstation', { method: 'PUT', body: JSON.stringify({ nome }) }, conta);
 
-const tipos = (bronze: number) => ({ bronze, silver: 0, gold: 0, platinum: 0 });
+const tipos = (bronze: number, platinum = 0) => ({ bronze, silver: 0, gold: 0, platinum });
 
 const titulo = (id: string, nome: string, dia: number, ganhos: number, total: number) => ({
   npServiceName: 'trophy2',
@@ -269,6 +269,28 @@ test('só relê os jogos que mudaram, e a lista só depois de uns minutos', asyn
   assert.deepEqual(jogos.map((j: Dados) => j.id), ['NPWR1_00', 'NPWR2_00']);
 });
 
+test('a platina completa o jogo, mesmo faltando os troféus de uma DLC', async () => {
+  const { sony, pedidos } = await ligada();
+  const casos = async () => {
+    await ler('/biblioteca?perfil=1');
+    await ler('/biblioteca?perfil=1', {}, '2');
+    return (await ler('/pessoas?nome=guaxinim', {}, '2')).dados[0].casos;
+  };
+  assert.equal(await casos(), 1);
+
+  // Como em um jogo guardado antes de o servidor olhar a platina: o resto é igual.
+  const [jogo] = sony['/users/987654321/trophyTitles'].trophyTitles;
+  Object.assign(jogo, { definedTrophies: tipos(3, 1), earnedTrophies: tipos(1, 1) });
+  mock.timers.tick(6 * MINUTO);
+  pedidos.length = 0;
+  const [platinado, ...outros] = (await ler('/biblioteca')).dados.playstation.jogos;
+  assert.deepEqual([platinado.platina, platinado.conquistas.length, platinado.total], [true, 2, 4]);
+  assert.deepEqual(outros.map((j: Dados) => j.platina), [false, false]);
+  // Basta a lista. Reler os troféus de todos os jogos levaria meia hora.
+  assert.deepEqual(naSony(pedidos).map((p) => p.url.pathname.split('/').at(-1)), ['trophyTitles', 'titles']);
+  assert.equal(await casos(), 2);
+});
+
 test('uma conta grande é lida aos poucos, dentro do limite da Sony', async () => {
   const quantos = 150;
   const { pedidos } = await ligada({
@@ -438,15 +460,17 @@ test('detalhes trazem os troféus que faltam', async () => {
 });
 
 test('os amigos veem os jogos, e a review sai com os troféus de lá', async () => {
-  await ligada(steam([naSteam]));
+  const { sony } = await ligada(steam([naSteam]));
+  const [jogo] = sony['/users/987654321/trophyTitles'].trophyTitles;
+  Object.assign(jogo, { definedTrophies: tipos(3, 1), earnedTrophies: tipos(1, 1) });
   await ler('/biblioteca?perfil=1');
   await ler('/biblioteca?perfil=1', {}, '2');
   await ler('/perfil', { method: 'PUT', body: '{"publico":true}' });
   const [pessoa] = (await ler('/pessoas?nome=guaxinim', {}, '2')).dados as Dados[];
   const { dados } = await ler(`/pessoas/${pessoa!.id}/jogos`, {}, '2');
   assert.deepEqual(
-    dados.playstation.map((j: Dados) => [j.id, j.steam, j.ganhas, j.total]),
-    [['NPWR1_00', 10, 2, 4], ['NPWR2_00', null, 1, 1], ['NPWR3_00', null, 0, 12]],
+    dados.playstation.map((j: Dados) => [j.id, j.steam, j.ganhas, j.total, j.platina]),
+    [['NPWR1_00', 10, 2, 4, true], ['NPWR2_00', null, 1, 1, false], ['NPWR3_00', null, 0, 12, false]],
   );
   assert.ok(!/987654321|Guaxinim_PS/.test(JSON.stringify(dados)));
 
@@ -454,7 +478,7 @@ test('os amigos veem os jogos, e a review sai com os troféus de lá', async () 
   const guardar = { method: 'PUT', body: JSON.stringify({ jogos: [], reviews }) };
   assert.equal((await ler('/guardado?reviews=1', guardar)).dados.publicado, true);
   const [review] = (await ler('/reviews', {}, '2')).dados.reviews;
-  assert.deepEqual([review.ganhas, review.total, review.minutos], [2, 4, 1575]);
+  assert.deepEqual([review.ganhas, review.total, review.platina, review.minutos], [2, 4, true, 1575]);
 });
 
 test('desligar o PlayStation ou apagar a conta apaga o que veio dele', async () => {

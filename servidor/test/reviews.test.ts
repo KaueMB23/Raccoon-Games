@@ -120,6 +120,7 @@ test('a review aparece para os outros com o que a Steam confirma', async () => {
     minutos: 90,
     ganhas: 3,
     total: 4,
+    platina: false,
     uteis: 0,
     acheiUtil: false,
   });

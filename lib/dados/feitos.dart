@@ -68,6 +68,8 @@ class Feitos {
     'horas': review.horas,
     'ganhas': review.ganhas,
     'total': review.total,
+    // Só quando há. O servidor publica de novo a review que mudar em algo.
+    if (review.platina) 'platina': true,
     'nota': review.nota,
     'texto': review.texto,
     'spoiler': review.spoiler,
@@ -84,6 +86,7 @@ class Feitos {
     horas: review['horas'] as int?,
     ganhas: review['ganhas'] as int?,
     total: review['total'] as int?,
+    platina: review['platina'] as bool? ?? false,
     nota: review['nota'] as int,
     texto: review['texto'] as String,
     spoiler: review['spoiler'] as bool,
