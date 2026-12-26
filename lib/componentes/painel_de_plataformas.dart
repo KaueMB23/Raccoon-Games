@@ -86,6 +86,14 @@ class _PainelDePlataformasState extends State<PainelDePlataformas> {
           ),
           const SizedBox(height: 8),
           Barra(progresso.fracao, altura: 8),
+          if (progresso.faltaSoExtra) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Com a platina, o jogo já está completo. O que falta é de DLC ou '
+              'de outro conteúdo extra.',
+              style: Textos.pequeno,
+            ),
+          ],
           if (progresso.pontos >= Nivel.limitePorJogo) ...[
             const SizedBox(height: 8),
             Text(

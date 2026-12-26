@@ -71,6 +71,7 @@ async function conferir(
       minutos: jogo?.minutos ?? null,
       ganhas: comConquistas ? jogo.conquistas.length : null,
       total: comConquistas ? jogo.total : null,
+      platina: jogo !== undefined && 'platina' in jogo && jogo.platina === true,
     };
   });
 }

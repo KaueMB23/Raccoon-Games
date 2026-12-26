@@ -233,8 +233,8 @@ export function jogosDasContasDe(
 /** Só letras e números: uma loja escreve "Jogo®: Parte 2" e a outra, "Jogo - Parte 2". */
 export const nomeSolto = (nome: string) => paraBusca(nome).replace(/[^\p{L}\p{N}]+/gu, '') || nome;
 
-const completo = (jogo: { total: number; conquistas: unknown[] }) =>
-  jogo.total > 0 && jogo.conquistas.length >= jogo.total;
+const completo = (jogo: { total: number; platina?: boolean; conquistas: unknown[] }) =>
+  jogo.platina || (jogo.total > 0 && jogo.conquistas.length >= jogo.total);
 
 /** A parte da biblioteca que todo mundo vê, com as contas que a pessoa ligou. */
 export function resumoDe(

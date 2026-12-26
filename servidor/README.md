@@ -98,6 +98,10 @@ jogos entram em uma fila e são lidos em lotes de 20, a começar pelos últimos 
 pessoa jogou, mesmo com o app fechado. `faltaLer` diz quantos faltam. Uma conta de 300
 jogos leva cerca de meia hora na primeira vez. Depois, só os que mudaram são relidos.
 
+Com `platina`, o jogo conta como completo mesmo faltando troféus. Ela pede tudo do jogo
+original, e a Sony soma em `total` os troféus de DLC e de outros conteúdos que chegaram
+depois. Um jogo sem platina só fica completo com todos.
+
 `fechada` quer dizer que a pessoa fechou o histórico de jogos, e `parada`, que a conta
 do app não consegue mais entrar. Nos dois casos os jogos já lidos continuam.
 
@@ -132,7 +136,7 @@ com SQLite, em `src/pessoas.ts`. Ele nasce sozinho na publicação e não precis
 nada no painel.
 
 - **Pessoas**: número da conta Steam, nome, foto, pontos, quantas conquistas e
-  quantos jogos completos. São salvos quando o app pede `/biblioteca?perfil=1`.
+  quantos jogos completos ou platinados. São salvos quando o app pede `/biblioteca?perfil=1`.
 - **Amizades** e pedidos.
 - **Guardados**: os jogos adicionados à mão e as reviews, como o app mandou.
 - **Reviews** que todo mundo vê, quem achou cada uma útil e quem a denunciou.

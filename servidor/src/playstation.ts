@@ -38,6 +38,7 @@ export interface TituloDaPsn {
   aberto: number;
   ganhos: number;
   total: number;
+  platina: boolean;
 }
 
 export type Jogados = Map<string, { minutos: number; aberto: number }>;
@@ -165,6 +166,7 @@ const paraTitulo = (titulo: TrophyTitle): TituloDaPsn => ({
   aberto: segundos(titulo.lastUpdatedDateTime),
   ganhos: somarTipos(titulo.earnedTrophies),
   total: somarTipos(titulo.definedTrophies),
+  platina: titulo.earnedTrophies.platinum > 0,
 });
 
 const somarTipos = ({ bronze, silver, gold, platinum }: TrophyTitle['definedTrophies']) =>

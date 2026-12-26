@@ -63,6 +63,7 @@ class CartaoDaReview extends StatelessWidget {
                           final total?,
                         ))
                           Text(
+                            '${review.platina ? 'Platina, ' : ''}'
                             '$ganhas de $total conquistas',
                             style: Textos.pequeno.copyWith(
                               color: review.casoEncerrado

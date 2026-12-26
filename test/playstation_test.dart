@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:raccoon_games/componentes/carimbo.dart';
+import 'package:raccoon_games/componentes/cartao_da_review.dart';
 import 'package:raccoon_games/dados/estado.dart';
 import 'package:raccoon_games/dados/modelos.dart';
 import 'package:raccoon_games/dados/novidades.dart';
@@ -99,6 +101,34 @@ void main() {
       },
     );
 
+    test(
+      'a platina completa o jogo, mesmo faltando os troféus de DLC',
+      () async {
+        final [ilha as Map, gato as Map, _] = conta()['jogos'] as List;
+        ilha['total'] = 3;
+        await estado.atualizar();
+        expect(estado.casosEncerrados, isEmpty);
+        expect(estado.quaseCompleto!.nome, 'Gato Quântico');
+
+        ilha['platina'] = true;
+        gato['platina'] = true;
+        await estado.atualizar();
+        expect(
+          [for (final jogo in estado.casosEncerrados) jogo.nome],
+          ['Ilha', 'Gato Quântico'],
+        );
+        final jogo = estado.jogo('playstation-NPWR1_00')!;
+        final progresso = jogo.edicoes.single.progresso!;
+        expect((progresso.porcento, progresso.faltaSoExtra), (100, true));
+        expect(SituacaoDoJogo.encerrados.vale(jogo), isTrue);
+        expect(SituacaoDoJogo.emAndamento.vale(jogo), isFalse);
+        expect(estado.quaseCompleto?.nome, isNot('Gato Quântico'));
+        // Continua valendo depois de o app pedir o que falta.
+        await estado.detalhar(jogo.id);
+        expect(estado.casosEncerrados, contains(estado.jogo(jogo.id)));
+      },
+    );
+
     test('a conta diz o que está acontecendo', () async {
       Future<ContaLigada> com(Map<String, Object> mudancas) async {
         conta().addAll(<String, Object?>{
@@ -167,6 +197,85 @@ void main() {
     ('celular comum', const Size(390, 844), 1.0),
     ('letra grande em tela estreita', const Size(320, 640), 1.6),
   ]) {
+    testWidgets('o jogo platinado aparece como completo: $nome', (
+      tester,
+    ) async {
+      final servidor = ServidorFalso()
+        ..conta['playstation'] = ServidorFalso().playstation;
+      final conta = servidor.conta['playstation']! as Map;
+      ((conta['jogos'] as List).first as Map)
+        ..['total'] = 3
+        ..['platina'] = true;
+      final estado = await abrirApp(
+        tester,
+        repositorio: servidor.repositorio,
+        tela: tela,
+        letra: letra,
+      );
+      await abrirAba(tester, 'Jogos');
+      expect(find.text('Platina'), findsOneWidget);
+
+      await abrirAba(tester, 'Perfil');
+      await tester.ensureVisible(find.text('1 caso encerrado'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 caso encerrado'));
+      await tester.pumpAndSettle();
+      expect(find.text('Platina, 1 de 3 conquistas'), findsOneWidget);
+      await tester.tap(find.text('Ilha'));
+      await tester.pumpAndSettle();
+      final explica = find.textContaining('Com a platina');
+      await tester.scrollUntilVisible(
+        explica,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('100%'), findsOneWidget);
+
+      // A review leva o carimbo, e só as com platina mudam na cópia da conta.
+      Review review(String jogo, {required bool platina}) => Review(
+        autor: 'Téo Teste',
+        nivelDoAutor: 3,
+        jogo: jogo,
+        plataforma: Plataforma.playstation,
+        ganhas: 1,
+        total: 3,
+        platina: platina,
+        nota: 5,
+        texto: 'Boa.',
+        minha: true,
+      );
+      estado
+        ..publicarReview(review('Ilha', platina: true))
+        ..publicarReview(review('Foguete', platina: false));
+      await tester.pumpAndSettle();
+      final guardadas = servidor.guardado!['reviews'] as List;
+      expect(
+        {for (final r in guardadas.cast<Map>()) r['jogo']: r['platina']},
+        {'Ilha': true, 'Foguete': null},
+      );
+      final foguete = guardadas.cast<Map>().firstWhere(
+        (r) => r['jogo'] == 'Foguete',
+      );
+      expect(foguete.containsKey('platina'), isFalse);
+      await abrirAba(tester, 'Reviews');
+      await tester.scrollUntilVisible(
+        find.text('Platina, 1 de 3 conquistas'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final cartao = find.ancestor(
+        of: find.text('Platina, 1 de 3 conquistas'),
+        matching: find.byType(CartaoDaReview),
+      );
+      expect(
+        find.descendant(
+          of: cartao,
+          matching: find.byType(CarimboCasoEncerrado),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('ligar e desligar pelo Perfil: $nome', (tester) async {
       String? copiado;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

@@ -296,8 +296,8 @@ class _CasosEncerrados extends StatelessWidget {
                 Text(casosEncerrados(quantos), style: Textos.nomeDoJogo),
                 Text(
                   quantos == 0
-                      ? 'Faça todas as conquistas de um jogo para ganhar o '
-                            'carimbo'
+                      ? 'Faça todas as conquistas de um jogo, ou a platina '
+                            'dele, para ganhar o carimbo'
                       : 'Ver os jogos completos',
                   style: Textos.pequeno,
                 ),

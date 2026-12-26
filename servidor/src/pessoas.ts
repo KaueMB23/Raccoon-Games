@@ -27,7 +27,7 @@ export interface Resumo {
   foto: string | null;
   pontos: number;
   conquistas: number;
-  /** Jogos com todas as conquistas. */
+  /** Jogos com todas as conquistas ou com a platina. */
   casos: number;
 }
 
@@ -46,6 +46,7 @@ interface Conferido {
   /** Nulas se o jogo não tem conquistas ou a loja não deixou ver. */
   ganhas: number | null;
   total: number | null;
+  platina: boolean;
 }
 
 export type ReviewConferida = ReviewDaCopia & Conferido;
@@ -132,6 +133,11 @@ export class Pessoas extends DurableObject<Ambiente> {
       tirada INTEGER NOT NULL DEFAULT 0,
       UNIQUE (pessoa, jogo_de_busca)
     )`);
+    // Veio depois, e o banco que já está no ar não a tem.
+    const colunas = this.#sql<{ name: string }>('PRAGMA table_info(reviews)');
+    if (!colunas.some(({ name }) => name === 'platina')) {
+      this.#sql('ALTER TABLE reviews ADD COLUMN platina INTEGER NOT NULL DEFAULT 0');
+    }
     this.#sql('CREATE INDEX IF NOT EXISTS reviews_do_jogo ON reviews (jogo_de_busca)');
     this.#sql('CREATE INDEX IF NOT EXISTS reviews_em_ordem ON reviews (destaque, escrita)');
     this.#sql(`CREATE TABLE IF NOT EXISTS uteis (
@@ -413,8 +419,8 @@ export class Pessoas extends DurableObject<Ambiente> {
     for (const r of reviews.filter((r) => esperadas.has(r.origem)).toReversed()) {
       this.#sql(
         `INSERT INTO reviews (id, pessoa, jogo, jogo_de_busca, plataforma, nota, texto, spoiler,
-          destaque, capa, minutos, ganhas, total, origem, escrita)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          destaque, capa, minutos, ganhas, total, platina, origem, escrita)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (pessoa, jogo_de_busca) DO UPDATE SET
           jogo = excluded.jogo,
           plataforma = excluded.plataforma,
@@ -426,6 +432,7 @@ export class Pessoas extends DurableObject<Ambiente> {
           minutos = excluded.minutos,
           ganhas = excluded.ganhas,
           total = excluded.total,
+          platina = excluded.platina,
           origem = excluded.origem`,
         crypto.randomUUID(),
         eu.id,
@@ -440,6 +447,7 @@ export class Pessoas extends DurableObject<Ambiente> {
         r.minutos,
         r.ganhas,
         r.total,
+        r.platina ? 1 : 0,
         r.origem,
         Date.now(),
       );
@@ -638,11 +646,12 @@ export class Pessoas extends DurableObject<Ambiente> {
   }
 }
 
-type LinhaDeReview = Omit<Review, 'autor' | 'spoiler' | 'destaque' | 'acheiUtil'> &
+type LinhaDeReview = Omit<Review, 'autor' | 'spoiler' | 'destaque' | 'platina' | 'acheiUtil'> &
   Pick<Pessoa, 'nome' | 'foto' | 'pontos'> & {
     autor: string;
     spoiler: number;
     destaque: number;
+    platina: number;
     acheiUtil: number;
   };
 
@@ -661,7 +670,7 @@ const NO_AR = `r.tirada = 0 AND ${SEM_BLOQUEIO}`;
 
 /** O que uma [LinhaDeReview] tem, com `r` e `p` como em [NO_AR]. */
 const CAMPOS_DA_REVIEW = `r.id, r.jogo, r.plataforma, r.nota, r.texto, r.spoiler, r.destaque,
-  r.capa, r.minutos, r.ganhas, r.total, r.escrita, p.id AS autor, p.nome, p.foto, p.pontos,
+  r.capa, r.minutos, r.ganhas, r.total, r.platina, r.escrita, p.id AS autor, p.nome, p.foto, p.pontos,
   (SELECT count(*) FROM uteis WHERE review = r.id) AS uteis,
   EXISTS (SELECT 1 FROM uteis WHERE review = r.id AND quem = ?1) AS acheiUtil`;
 
@@ -672,12 +681,14 @@ const paraReview = ({
   pontos,
   spoiler,
   destaque,
+  platina,
   acheiUtil,
   ...review
 }: LinhaDeReview): Review => ({
   ...review,
   spoiler: spoiler === 1,
   destaque: destaque === 1,
+  platina: platina === 1,
   acheiUtil: acheiUtil === 1,
   autor: { id: autor, nome, foto, pontos },
 });

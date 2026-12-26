@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 
-/// Carimbo de detetive na review de quem fez todas as conquistas do jogo. O
-/// tamanho é fixo, porque faz parte do desenho do cartão.
+/// Carimbo de detetive na review de quem fez todas as conquistas do jogo, ou a
+/// platina. O tamanho é fixo, porque faz parte do desenho do cartão.
 class CarimboCasoEncerrado extends StatelessWidget {
   const CarimboCasoEncerrado({super.key});
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Caso encerrado: fez todas as conquistas',
+    label: 'Caso encerrado: fez 100% do jogo',
     excludeSemantics: true,
     child: MediaQuery.withNoTextScaling(
       child: Transform.rotate(

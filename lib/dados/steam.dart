@@ -538,6 +538,7 @@ Review _review(Map review) {
     horas: _horas(review['minutos'] as int?),
     ganhas: review['ganhas'] as int?,
     total: review['total'] as int?,
+    platina: review['platina'] as bool? ?? false,
     nota: review['nota'] as int,
     texto: review['texto'] as String,
     spoiler: review['spoiler'] as bool,
@@ -630,6 +631,7 @@ Progresso _progresso(Map jogo) {
   return Progresso(
     ganhas: jogo['ganhas'] as int? ?? conquistas.length,
     total: jogo['total'] as int,
+    platina: jogo['platina'] as bool? ?? false,
     conquistas: conquistas,
   );
 }

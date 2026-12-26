@@ -59,8 +59,11 @@ class LinhaDoJogo extends StatelessWidget {
                           ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 42),
                             child: Text(
-                              '${progresso.ganhas}/${progresso.total}',
+                              progresso.faltaSoExtra
+                                  ? 'Platina'
+                                  : '${progresso.ganhas}/${progresso.total}',
                               semanticsLabel:
+                                  '${progresso.faltaSoExtra ? 'Platina, ' : ''}'
                                   '${progresso.ganhas} de ${progresso.total} '
                                   'conquistas',
                               textAlign: TextAlign.right,

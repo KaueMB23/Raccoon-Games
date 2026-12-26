@@ -28,6 +28,11 @@ export interface JogoDaConta {
   /** Quando a pessoa abriu pela última vez, em segundos. Zero se a loja não souber. */
   aberto: number;
   total: number;
+  /**
+   * Só no PlayStation. A platina pede tudo do jogo original, e os troféus que faltarem
+   * são de conteúdo que veio depois, como uma DLC. Por isso ela já é o jogo completo.
+   */
+  platina?: boolean;
   conquistas: { nome: string; raridade: Raridade; ganhaEm: number }[];
   /** As que mais compensam tentar, da melhor para a pior. */
   sugestoes: { nome: string; raridade: Raridade; comoGanhar: string }[];

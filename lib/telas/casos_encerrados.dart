@@ -11,7 +11,7 @@ import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 
-/// Os jogos em que a pessoa fez todas as conquistas.
+/// Os jogos em que a pessoa fez todas as conquistas ou ganhou a platina.
 class TelaCasosEncerrados extends StatelessWidget {
   const TelaCasosEncerrados({super.key});
 
@@ -25,8 +25,9 @@ class TelaCasosEncerrados extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           jogos.isEmpty
-              ? 'Faça todas as conquistas de um jogo para ganhar o carimbo.'
-              : 'Jogos em que você fez todas as conquistas.',
+              ? 'Faça todas as conquistas de um jogo, ou a platina dele, para '
+                    'ganhar o carimbo.'
+              : 'Jogos em que você fez todas as conquistas ou ganhou a platina.',
           style: Textos.pequeno.copyWith(fontSize: 15),
         ),
         const SizedBox(height: 10),
@@ -44,7 +45,9 @@ class _Caso extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final completas = jogo.edicoes.where((e) => e.progresso?.completo ?? false);
-    final total = completas.first.progresso!.total;
+    final progresso = completas
+        .map((e) => e.progresso!)
+        .reduce((a, b) => a.faltaSoExtra ? b : a);
     return Semantics(
       button: true,
       child: InkWell(
@@ -70,12 +73,13 @@ class _Caso extends StatelessWidget {
                           Text(tempoDeJogo(horas), style: Textos.pequeno),
                       ],
                     ),
-                    Text(
-                      total == 1
-                          ? '1 conquista'
-                          : '${milhar(total)} conquistas',
-                      style: Textos.pequeno.copyWith(color: Cores.dourado),
-                    ),
+                    Text(switch (progresso) {
+                      Progresso(faltaSoExtra: true) =>
+                        'Platina, ${progresso.ganhas} de '
+                            '${progresso.total} conquistas',
+                      Progresso(total: 1) => '1 conquista',
+                      _ => '${milhar(progresso.total)} conquistas',
+                    }, style: Textos.pequeno.copyWith(color: Cores.dourado)),
                   ],
                 ),
               ),
