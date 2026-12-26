@@ -4,30 +4,21 @@ import 'nivel.dart';
 
 enum Plataforma {
   steam('Steam', 'na', temLigacao: true),
-  playstation('PlayStation', 'no', temLigacao: true, entraAMao: true),
+  playstation('PlayStation', 'no', temLigacao: true),
   xbox('Xbox', 'no', temLigacao: true),
-  epic('Epic', 'na', entraAMao: true);
+  epic('Epic', 'na', temLigacao: false);
 
-  const Plataforma(
-    this.nome,
-    this._preposicao, {
-    this.temLigacao = false,
-    this.entraAMao = false,
-  });
+  const Plataforma(this.nome, this._preposicao, {required this.temLigacao});
 
   final String nome;
   final String _preposicao;
 
-  /// O app lê jogos e conquistas da conta.
+  /// O app lê jogos e conquistas da conta. Nas outras plataformas a pessoa
+  /// adiciona os jogos à mão, e eles não dão pontos de nível.
   final bool temLigacao;
-
-  /// A pessoa pode adicionar os jogos à mão, e eles não dão pontos de nível. No
-  /// PlayStation, para quem não quer ligar a conta.
-  final bool entraAMao;
 
   static final comLigacao = values.where((p) => p.temLigacao).toList();
   static final semLigacao = values.where((p) => !p.temLigacao).toList();
-  static final aMao = values.where((p) => p.entraAMao).toList();
 
   /// "na Steam", "no Xbox".
   String get onde => '$_preposicao $nome';
