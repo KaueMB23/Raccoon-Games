@@ -101,12 +101,7 @@ void main() {
     );
     for (final jogo in biblioteca.jogos) {
       for (final edicao in jogo.minhasEdicoes) {
-        final plataforma = edicao.plataforma;
-        expect(
-          edicao.aMao ? plataforma.entraAMao : plataforma.temLigacao,
-          isTrue,
-          reason: jogo.nome,
-        );
+        expect(edicao.aMao, !edicao.plataforma.temLigacao, reason: jogo.nome);
       }
     }
   });
@@ -125,33 +120,30 @@ void main() {
       expect(jogo.nome, 'Jogo Novo');
       expect(jogo.edicaoPrincipal.aMao, isTrue);
       expect(jogo.exclusivo, isFalse);
-      expect(estado.quantosAMao(Plataforma.epic), 2);
+      expect(estado.quantosAMao(Plataforma.epic), 4);
       expect(estado.nivel.numero, nivel);
     });
 
     test('não repete e junta com o jogo que já existe', () {
       final antes = estado.jogos.length;
-      expect(
-        estado.adicionarAMao('ultima orbita', Plataforma.playstation),
-        isFalse,
-      );
-      expect(
-        estado.adicionarAMao('noite no beco', Plataforma.playstation),
-        isTrue,
-      );
+      expect(estado.adicionarAMao('ultima orbita', Plataforma.epic), isFalse);
+      expect(estado.adicionarAMao('noite no beco', Plataforma.epic), isTrue);
       expect(estado.jogos, hasLength(antes));
-      expect(estado.jogos.first.edicoes, hasLength(3));
-      expect(estado.jogos.first.estaEm(Plataforma.playstation), isTrue);
+      expect(estado.jogos.first.edicoes, hasLength(4));
+      expect(estado.jogos.first.estaEm(Plataforma.epic), isTrue);
     });
 
     test('ao tirar da lista, só some se não houver outra edição', () {
       final ferrugem = estado.jogo('ferrugem')!;
-      estado.removerAMao(ferrugem, Plataforma.playstation);
-      expect(estado.jogo('ferrugem')!.estaEm(Plataforma.playstation), isFalse);
+      estado.removerAMao(ferrugem, Plataforma.epic);
+      expect(estado.jogo('ferrugem')!.estaEm(Plataforma.epic), isFalse);
+      expect(estado.jogo('ferrugem')!.edicoes, hasLength(3));
+      // Ao voltar, toma o lugar da edição que a pessoa não tinha.
+      expect(estado.adicionarAMao('Ferrugem', Plataforma.epic), isTrue);
       expect(estado.jogo('ferrugem')!.edicoes, hasLength(3));
 
       final orbita = estado.jogo('ultima-orbita')!;
-      estado.removerAMao(orbita, Plataforma.playstation);
+      estado.removerAMao(orbita, Plataforma.epic);
       expect(estado.jogo('ultima-orbita'), isNull);
     });
   });

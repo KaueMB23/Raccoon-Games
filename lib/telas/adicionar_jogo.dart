@@ -9,11 +9,9 @@ import '../rotas.dart';
 import '../tema/cores.dart';
 import '../tema/tema.dart';
 
-/// Põe na lista um jogo que o app não lê de nenhuma conta.
+/// Põe na lista um jogo da Epic, a única plataforma que o app não consegue ler.
 class TelaAdicionarJogo extends StatefulWidget {
-  const TelaAdicionarJogo({super.key, this.plataforma});
-
-  final Plataforma? plataforma;
+  const TelaAdicionarJogo({super.key});
 
   @override
   State<TelaAdicionarJogo> createState() => _TelaAdicionarJogoState();
@@ -21,7 +19,6 @@ class TelaAdicionarJogo extends StatefulWidget {
 
 class _TelaAdicionarJogoState extends State<TelaAdicionarJogo> {
   final _nome = TextEditingController();
-  late Plataforma _plataforma = widget.plataforma ?? Plataforma.aMao.first;
 
   @override
   void dispose() {
@@ -35,8 +32,8 @@ class _TelaAdicionarJogoState extends State<TelaAdicionarJogo> {
       avisar(context, 'Escreva o nome do jogo.');
       return;
     }
-    if (!EstadoDoApp.of(context).adicionarAMao(nome, _plataforma)) {
-      avisar(context, 'Você já tem $nome ${_plataforma.onde}.');
+    if (!EstadoDoApp.of(context).adicionarAMao(nome, Plataforma.epic)) {
+      avisar(context, 'Você já tem $nome na Epic.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -48,28 +45,12 @@ class _TelaAdicionarJogoState extends State<TelaAdicionarJogo> {
   Widget build(BuildContext context) => TelaComVoltar(
     voltarPara: Rotas.jogos,
     children: [
-      Text('Adicionar jogo', style: Textos.titulo),
+      Text('Adicionar jogo da Epic', style: Textos.titulo),
       const SizedBox(height: 6),
       Text(
-        'Os jogos que você adicionar entram na lista, mas não dão pontos de '
-        'nível. Para ganhar os do PlayStation, ligue sua conta no Perfil.',
+        'O app ainda não consegue ler a Epic. Os jogos que você adicionar '
+        'entram na lista, mas não dão pontos de nível.',
         style: Textos.corpo.copyWith(color: Cores.textoSuave),
-      ),
-      const SizedBox(height: 20),
-      Text('Onde você tem o jogo?', style: Textos.secao),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final plataforma in Plataforma.aMao)
-            Filtro(
-              texto: plataforma.nome,
-              plataforma: plataforma,
-              escolhido: plataforma == _plataforma,
-              aoTocar: () => setState(() => _plataforma = plataforma),
-            ),
-        ],
       ),
       const SizedBox(height: 20),
       Text('Nome do jogo', style: Textos.secao),

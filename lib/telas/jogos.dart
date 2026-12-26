@@ -64,7 +64,7 @@ class _TelaJogosState extends State<TelaJogos> {
                       Expanded(child: Text('Jogos', style: Textos.titulo)),
                       Pilula(
                         cor: Cores.texto,
-                        aoTocar: () => context.go(Rotas.adicionar()),
+                        aoTocar: () => context.go(Rotas.adicionar),
                         child: const Text('Adicionar'),
                       ),
                     ],
@@ -142,8 +142,8 @@ class _TelaJogosState extends State<TelaJogos> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(margemDaTela, 2, margemDaTela, 12),
                 child: ConviteDaSteam(
-                  'Seus jogos aparecem aqui com horas e conquistas. Se '
-                  'preferir, toque em Adicionar e coloque jogos à mão.',
+                  'Seus jogos aparecem aqui com horas e conquistas. Os da '
+                  'Epic você coloca à mão, em Adicionar.',
                 ),
               ),
             ),

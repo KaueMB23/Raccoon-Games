@@ -264,7 +264,7 @@ final _jogos = [
     ),
     capa: _capa('orbita'),
     cena: _capa('orbita_cena'),
-    edicoes: const [Edicao.aMao(Plataforma.playstation)],
+    edicoes: const [Edicao.aMao(Plataforma.epic)],
   ),
   Jogo(
     id: 'vale-de-sal',
@@ -341,7 +341,7 @@ final _jogos = [
           ],
         ),
       ),
-      Edicao.aMao(Plataforma.playstation),
+      Edicao.aMao(Plataforma.epic),
       Edicao(Plataforma.xbox),
     ],
   ),

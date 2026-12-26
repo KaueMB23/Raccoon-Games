@@ -132,7 +132,6 @@ void main() {
     await abrirAba(tester, 'Jogos');
     await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Epic').hitTestable());
     await tester.enterText(find.byType(TextField), 'Jogo da Epic');
     await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();

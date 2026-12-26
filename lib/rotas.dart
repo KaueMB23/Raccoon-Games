@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'dados/estado.dart';
-import 'dados/modelos.dart';
 import 'dados/novidades.dart';
 import 'telas/adicionar_jogo.dart';
 import 'telas/amigos.dart';
@@ -65,13 +64,7 @@ abstract final class Rotas {
   static String autor(BuildContext pagina, String id) =>
       '${GoRouterState.of(pagina).matchedLocation}/pessoa/$id';
 
-  /// Sem [plataforma], a pessoa escolhe na própria tela.
-  static String adicionar([Plataforma? plataforma]) => Uri(
-    path: '/jogos/adicionar',
-    queryParameters: plataforma == null
-        ? null
-        : {'plataforma': plataforma.name},
-  ).toString();
+  static const adicionar = '/jogos/adicionar';
 
   /// Sem [jogo], a pessoa escolhe na própria tela.
   static String escrever([String? jogo]) => Uri(
@@ -139,15 +132,7 @@ GoRouter criarRotas({
                 routes: [
                   GoRoute(
                     path: 'adicionar',
-                    builder: (_, rota) => TelaAdicionarJogo(
-                      plataforma: Plataforma.aMao
-                          .where(
-                            (p) =>
-                                p.name ==
-                                rota.uri.queryParameters['plataforma'],
-                          )
-                          .firstOrNull,
-                    ),
+                    builder: (_, _) => const TelaAdicionarJogo(),
                   ),
                   _rotaDoJogo(seNaoExistir: Rotas.jogos),
                 ],
