@@ -144,8 +144,11 @@ void main() {
     await abrirAba(tester, 'Perfil');
     await tester.ensureVisible(find.text('Adicionar').last);
     await tester.pumpAndSettle();
+    // Só a Epic, porque as outras contas são ligadas.
+    expect(find.text('Adicionar'), findsOneWidget);
     await tester.tap(find.text('Adicionar').last);
     await tester.pumpAndSettle();
+    expect(find.text('Adicionar jogo da Epic'), findsOneWidget);
     await tester.tap(find.text('Adicionar'));
     await tester.pump();
     expect(find.text('Escreva o nome do jogo.'), findsOneWidget);
@@ -179,10 +182,7 @@ void main() {
     await tester.tap(find.text('Tirar da lista'));
     await tester.pumpAndSettle();
     expect(find.text('Não tenho'), findsOneWidget);
-    expect(
-      find.text('Você ainda não tem este jogo no PlayStation.'),
-      findsOneWidget,
-    );
+    expect(find.text('Você ainda não tem este jogo na Epic.'), findsOneWidget);
   });
 
   testWidgets('filtro de promoção', (tester) async {

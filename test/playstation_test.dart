@@ -56,6 +56,24 @@ void main() {
       expect(estado.recentes.first.conquista.nome, 'Platina');
     });
 
+    test('jogo que já estava na lista à mão dá lugar ao da conta', () async {
+      final ligada = servidor.conta.remove('playstation')!;
+      await estado.atualizar();
+      estado
+        ..adicionarAMao('ilha', Plataforma.playstation)
+        ..adicionarAMao('Só no disco', Plataforma.playstation);
+
+      servidor.conta['playstation'] = ligada;
+      await estado.atualizar();
+      final ilhas = estado.jogos.where((j) => j.nome.toLowerCase() == 'ilha');
+      expect(ilhas.single.edicaoPrincipal.aMao, isFalse);
+      // O que a conta não tem continua lá, e dá para tirar.
+      final disco = estado.jogos.firstWhere((j) => j.nome == 'Só no disco');
+      expect(disco.edicaoPrincipal.aMao, isTrue);
+      estado.removerAMao(disco, Plataforma.playstation);
+      expect(estado.jogo(disco.id), isNull);
+    });
+
     test('jogo sem troféu e sem horas não é um jogo nunca jogado', () {
       final ilha = conta()['jogos'][0] as Map;
       ilha

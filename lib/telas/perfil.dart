@@ -72,7 +72,7 @@ class TelaPerfil extends StatelessWidget {
               ],
               const SizedBox(height: 24),
               Text('Jogos adicionados à mão', style: Textos.secao),
-              for (final plataforma in Plataforma.aMao) ...[
+              for (final plataforma in Plataforma.semLigacao) ...[
                 _LinhaDeJogosAMao(
                   plataforma,
                   quantos: estado.quantosAMao(plataforma),
@@ -434,7 +434,7 @@ class _LinhaDeJogosAMao extends StatelessWidget {
         ),
         Pilula(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          aoTocar: () => context.go(Rotas.adicionar(plataforma)),
+          aoTocar: () => context.go(Rotas.adicionar),
           child: const Text('Adicionar'),
         ),
       ],
