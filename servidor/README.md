@@ -4,8 +4,8 @@ Fica entre o app e as lojas, porque a chave da Steam e o segredo da Microsoft n�
 podem ir dentro do aplicativo. Também guarda quem usa o app, as amizades, as reviews e uma cópia do
 que cada um fez no app. Roda no [Cloudflare Workers](https://developers.cloudflare.com/workers/).
 
-A conta no app é a da Steam, e a do Xbox é ligada a ela. As senhas nunca passam por
-aqui, só pelas páginas da Steam e da Microsoft. O registro de cada pedido na Cloudflare, que levaria o IP e a conta Steam,
+A conta no app é a da Steam, e as do Xbox e do PlayStation são ligadas a ela. As
+senhas nunca passam por aqui, só pelas páginas da Steam e da Microsoft. O registro de cada pedido na Cloudflare, que levaria o IP e a conta Steam,
 fica desligado em `wrangler.jsonc`; só os erros são registrados.
 
 ## O que ele responde
@@ -20,12 +20,16 @@ fica desligado em `wrangler.jsonc`; só os erros são registrados.
 | `PUT /xbox` | Liga o Xbox à conta com `{ codigo, segredo }` e devolve `{ gamertag }` |
 | `DELETE /xbox` | Desliga o Xbox e apaga tudo o que veio dele |
 | `GET /xbox/{id}` | O mesmo que `/jogos/{id}`, para um jogo do Xbox |
-| `GET /biblioteca` | Perfil, jogos, conquistas ganhas com raridade, pontos do nível e as próximas caçadas. Em `xbox` vem o mesmo da conta do Xbox, ou nulo se não há uma ligada |
+| `PUT /playstation` | Liga o PlayStation à conta com `{ nome }`, o ID online, e devolve `{ ligada, nome, codigo }` |
+| `DELETE /playstation` | Desliga o PlayStation e apaga tudo o que veio dele |
+| `GET /playstation/{id}` | O mesmo que `/jogos/{id}`, para um jogo do PlayStation, mas sem a descrição |
+| `GET /playstation/situacao` | Só com a chave de quem cuida do servidor: como está a conta da PSN que é do app |
+| `GET /biblioteca` | Perfil, jogos, conquistas ganhas com raridade, pontos do nível e as próximas caçadas. Em `xbox` e `playstation` vem o mesmo dessas contas, ou nulo se não estão ligadas |
 | `GET /desejos` | Lista de desejos com preço em reais (centavos) e link da loja |
 | `GET /jogos/{id}` | Descrição do jogo, conquistas ganhas e as que faltam |
 | `GET /pessoas?nome=` | Até 20 pessoas com esse pedaço no nome, sem ligar para acentos |
 | `GET /pessoas/{id}` | O perfil de uma pessoa |
-| `GET /pessoas/{id}/jogos` | Os jogos dela, com o progresso em cada um. Os do Xbox vêm em `xbox` |
+| `GET /pessoas/{id}/jogos` | Os jogos dela, com o progresso em cada um. Os das outras contas vêm em `xbox` e `playstation` |
 | `GET /amigos` | Amigos, pedidos recebidos e enviados, quem a pessoa bloqueou e se o próprio perfil é público |
 | `PUT /amigos/{id}` | Pede amizade, até 50 sem resposta. Se a outra pessoa já tinha pedido, aceita |
 | `DELETE /amigos/{id}` | Desfaz a amizade, recusa o pedido ou cancela o que enviou |
@@ -51,8 +55,8 @@ bastante gente já ganhou.
 Tudo depois de `/xbox/volta` pede o cabeçalho `Authorization: Bearer {sessao}`, e
 é dele que sai quem está pedindo. Erros vêm como `{ erro, mensagem }`. Os que o app
 precisa tratar são `sem_login`, `perfil_privado`, `steam_fora_do_ar` e
-`muitos_pedidos`. O Xbox fora do ar não dá erro em `/biblioteca`: vem a última
-leitura.
+`muitos_pedidos`. O Xbox ou o PlayStation fora do ar não dá erro em `/biblioteca`:
+vem a última leitura.
 
 A lista de desejos vem vazia também quando o perfil é privado: a Steam não avisa
 a diferença.
@@ -73,12 +77,42 @@ fazer. O que faltou vem nas leituras seguintes, e `faltaLer` diz quantos jogos s
 entrar de novo. Acontece se ela tirar a permissão ou ficar uns três meses sem abrir
 o app.
 
+## PlayStation
+
+A Sony não oferece leitura oficial, e os termos dela proíbem robôs. Por isso a
+leitura usa uma conta da PSN que é só do app, que pode ser banida, e só enxerga
+quem deixa o histórico de jogos visível para qualquer pessoa. O código `npsso` de um
+usuário nunca deve ser pedido: ele vale como a senha.
+
+Como a pessoa não entra na conta dela, precisa provar que é a dona. `PUT
+/playstation` devolve um `codigo` para ela escrever no "Sobre mim" do perfil da PSN, e
+o mesmo pedido, feito de novo, encontra o código lá e responde `ligada`. Depois ela
+pode apagá-lo. O código sai sempre igual e só serve para aquela pessoa e aquela conta.
+
+Em `jogos`, `steam` é o número do mesmo jogo na Steam da pessoa, e `xbox`, o do Xbox
+se ela não o tem na Steam. Vale a regra do Xbox: conquista repetida conta na Steam,
+depois no Xbox e só então no PlayStation.
+
+Todo mundo divide o limite de consultas de uma conta só, e cada jogo gasta 2. Os
+jogos entram em uma fila e são lidos em lotes de 20, a começar pelos últimos que a
+pessoa jogou, mesmo com o app fechado. `faltaLer` diz quantos faltam. Uma conta de 300
+jogos leva cerca de meia hora na primeira vez. Depois, só os que mudaram são relidos.
+
+`fechada` quer dizer que a pessoa fechou o histórico de jogos, e `parada`, que a conta
+do app não consegue mais entrar. Nos dois casos os jogos já lidos continuam.
+
+A conta do app fica em `src/conta_da_sony.ts`. Ela entra com o `CODIGO_DA_PSN`, renova
+o acesso uma vez por dia e volta ao código se a renovação falhar. Se os dois falharem,
+crie outro código e troque o segredo. `GET /playstation/situacao` mostra quantos dias
+faltam e o último problema. A chave dele fica fora do repositório, que só tem o resumo
+dela em `src/index.ts`.
+
 ## Reviews
 
 O app não publica uma review por vez: ele manda a cópia inteira, e o servidor põe
 no ar as que mudaram e tira as que sumiram. Do que veio do celular só valem nota,
 texto, spoiler, jogo e plataforma. Conquistas, horas e capa são lidas da Steam na
-hora de publicar, ou da última leitura do Xbox, e ficam vazias se a loja não
+hora de publicar, ou da última leitura do Xbox e do PlayStation, e ficam vazias se a loja não
 confirmar ou se o jogo foi adicionado à mão. Se a Steam não responder, `publicado` volta falso e o app manda de novo na
 próxima atualização.
 
@@ -111,7 +145,12 @@ com o `SEGREDO_DA_SESSAO`. O nome no Xbox só aparece para a própria pessoa. De
 o Xbox apaga tudo dali. A permissão dada ao app continua listada na conta Microsoft
 até a pessoa tirá-la, mas o servidor já não tem como usá-la.
 
-`DELETE /perfil` apaga tudo isso. De quem apagou a conta sobra só uma marca, feita
+Quem liga o PlayStation também tem um só seu, em `src/conta_playstation.ts`, com o
+número da conta, o ID online, os jogos e os troféus. O ID online só aparece para a
+própria pessoa, e desligar apaga tudo dali. O de `src/conta_da_sony.ts` guarda o acesso
+da conta do app, trancado com o `SEGREDO_DA_SESSAO`.
+
+`DELETE /perfil` apaga tudo isso, menos a conta do app. De quem apagou a conta sobra só uma marca, feita
 com o `SEGREDO_DA_SESSAO`, que não diz qual era a conta. Ela fica por 180 dias para
 recusar as sessões antigas e, se alguém tinha bloqueado a pessoa, enquanto o
 bloqueio existir, para ela não escapar dele entrando de novo.
@@ -123,17 +162,6 @@ cada pessoa tem um `id` sorteado.
 
 Para mudar as tabelas, lembre que elas já existem com dados: `CREATE TABLE IF NOT
 EXISTS` não altera a que já está lá.
-
-## PlayStation, em teste
-
-`GET /playstation/teste?nome=` diz se dá para ler daqui os troféus de alguém, e em
-que etapa parou se não der. O app não usa, e o endereço só responde a quem tem a
-chave do teste, que fica fora do repositório.
-
-A Sony não oferece leitura oficial, e os termos dela proíbem robôs. Por isso a
-leitura usa uma conta da PSN que é só do app, que pode ser banida, e só enxerga
-quem deixa os troféus visíveis para qualquer pessoa. O código de um usuário nunca
-deve ser pedido: ele vale como a senha.
 
 ## Login no app
 
@@ -166,11 +194,11 @@ Nenhum deles entra neste repositório, que é público.
 | Nome | O que é |
 | --- | --- |
 | `CHAVE_STEAM` | Chave criada em <https://steamcommunity.com/dev/apikey> |
-| `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo, também do Xbox, e solta os bloqueios de quem apagou a conta |
+| `SEGREDO_DA_SESSAO` | Texto aleatório de 32 letras ou mais, que assina as sessões. Trocá-lo desconecta todo mundo, também do Xbox, muda os códigos do PlayStation e solta os bloqueios de quem apagou a conta |
 | `CONTA_DO_CRIADOR` | Opcional. Número da conta Steam (17 dígitos) de quem criou o app, a única que pode destacar a própria review e que cuida das denúncias. Crie como segredo: uma variável comum some na publicação seguinte |
 | `APP_DO_XBOX` | Opcional. Application (client) ID do cadastro na Microsoft. Também como segredo |
 | `SEGREDO_DO_XBOX` | Opcional. O valor (Value) do segredo criado nesse cadastro. Vence em no máximo dois anos: anote a data e troque antes |
-| `CODIGO_DA_PSN` | Opcional. Código `npsso` da conta da PSN que é só do app, para o teste do PlayStation. Vence em uns 2 meses |
+| `CODIGO_DA_PSN` | Opcional. Código `npsso` da conta da PSN que é só do app. Sem ele, ninguém liga o PlayStation. Na primeira vez a Sony disse que o acesso valia 9 dias, e o servidor o renova antes disso |
 
 O cadastro na Microsoft é feito em <https://entra.microsoft.com>, em **App
 registrations > New registration**, só para contas pessoais (*Personal accounts
@@ -203,5 +231,9 @@ Sem os dois primeiros segredos, o servidor responde erro 500 a tudo e diz qual d
   Microsoft só documenta o login e as conquistas dos jogos do Xbox One em diante. A
   lista de jogos, o tempo de jogo e o Xbox 360 usam o que o app dela usa, e podem
   mudar sem aviso. Os termos dela só deixam usar esses dados sem fins comerciais.
+- A Sony aceita umas 300 consultas a cada 15 minutos da conta do app, segundo quem
+  mantém a [psn-api](https://github.com/achievements-app/psn-api). O servidor para em
+  280 e deixa 60 para quem está com o app aberto. Ligar uma conta de 300 jogos ocupa
+  a fila de todo mundo por meia hora.
 - A consulta que traz as conquistas de muitos jogos de uma vez não é documentada
   pela Steam. A saída, se ela sumir, está anotada em `src/steam.ts`.

@@ -1,13 +1,17 @@
+import { resumo } from './assinatura.ts';
 import {
-  jogosDoXboxDe,
+  jogosDasContasDe,
   lerBiblioteca,
   lerDesejos,
   lerJogo,
   lerJogosDe,
   resumoDe,
-  somarXbox,
+  somarContas,
 } from './biblioteca.ts';
-import { abrir, cadastroDoXbox, type ContaXbox } from './conta_xbox.ts';
+import type { ContaDaSony } from './conta_da_sony.ts';
+import type { ContaPlayStation } from './conta_playstation.ts';
+import { cadastroDoXbox, type ContaXbox } from './conta_xbox.ts';
+import { abrir } from './contas.ts';
 import {
   ErroDoApp,
   jogosEscondidos,
@@ -31,10 +35,12 @@ import {
 } from './login.ts';
 import { paginaDoXbox, voltarDoXbox } from './microsoft.ts';
 import { motivoValido, paraBusca, type Pessoas } from './pessoas.ts';
-import { testarPlayStation } from './playstation.ts';
+import { idOnlineValido } from './playstation.ts';
 import { publicar } from './reviews.ts';
 import { Steam } from './steam.ts';
 
+export { ContaDaSony } from './conta_da_sony.ts';
+export { ContaPlayStation } from './conta_playstation.ts';
 export { ContaXbox } from './conta_xbox.ts';
 export { Pessoas } from './pessoas.ts';
 
@@ -46,6 +52,9 @@ const LIMITE_DA_COPIA = 1_000_000;
 
 const LETRAS_DA_BUSCA = 2;
 
+/** SHA-256 da chave de quem cuida do servidor. A chave não fica no repositório. */
+const RESUMO_DA_CHAVE = 'r7G2u3CcNqms5IGcQ3Kf0bX0FnrxcFZ85fCh4BSgvu0';
+
 export interface Ambiente {
   CHAVE_STEAM: string;
   SEGREDO_DA_SESSAO: string;
@@ -54,11 +63,13 @@ export interface Ambiente {
   /** O cadastro do app na Microsoft. Sem os dois, ninguém liga o Xbox. */
   APP_DO_XBOX?: string;
   SEGREDO_DO_XBOX?: string;
-  /** Código npsso da conta da PSN que é só do app. Só o teste de playstation.ts usa. */
+  /** Código npsso da conta da PSN que é só do app. Sem ele, ninguém liga o PlayStation. */
   CODIGO_DA_PSN?: string;
   LIMITE: RateLimit;
   PESSOAS: DurableObjectNamespace<Pessoas>;
   XBOX: DurableObjectNamespace<ContaXbox>;
+  PLAYSTATION: DurableObjectNamespace<ContaPlayStation>;
+  SONY: DurableObjectNamespace<ContaDaSony>;
 }
 
 export default {
@@ -101,10 +112,12 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
     }
     case 'GET /xbox/volta':
       return ir(voltarDoXbox(url));
-    case 'GET /playstation/teste':
-      return json(
-        await testarPlayStation(pedido, url.searchParams.get('nome'), ambiente.CODIGO_DA_PSN),
-      );
+    case 'GET /playstation/situacao': {
+      const chave = pedido.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
+      // Para os outros, este endereço não existe.
+      if ((await resumo(chave)) !== RESUMO_DA_CHAVE) throw naoEncontrado();
+      return json(await ambiente.SONY.getByName('todas').situacao());
+    }
   }
 
   const [, area = '', id = '', dentro = ''] =
@@ -125,6 +138,7 @@ async function responder(pedido: Request, ambiente: Ambiente): Promise<Response>
       steam: new Steam(ambiente.CHAVE_STEAM),
       pessoas,
       xboxDe: (conta) => ambiente.XBOX.getByName(conta),
+      playstationDe: (conta) => ambiente.PLAYSTATION.getByName(conta),
     }),
   );
 }
@@ -143,26 +157,29 @@ interface PedidoDaConta {
   steam: Steam;
   pessoas: DurableObjectStub<Pessoas>;
   xboxDe: (conta: string) => DurableObjectStub<ContaXbox>;
+  playstationDe: (conta: string) => DurableObjectStub<ContaPlayStation>;
 }
 
 /** Os endereços que só atendem quem entrou, cada um com os dados da conta dele. */
 const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
-  'GET /biblioteca': async ({ sessao, conta, criador, busca, steam, pessoas, xboxDe }) => {
-    const [biblioteca, guardada] = await Promise.all([
+  'GET /biblioteca': async ({ sessao, conta, criador, busca, steam, pessoas, ...pedido }) => {
+    const [biblioteca, xbox, playstation] = await Promise.all([
       lerBiblioteca(steam, conta),
-      xboxDe(conta).atualizada(),
+      pedido.xboxDe(conta).atualizada(),
+      pedido.playstationDe(conta).atualizada(),
     ]);
-    const xbox = guardada && somarXbox(biblioteca, guardada);
+    const contas = somarContas(biblioteca, xbox, playstation);
     // Versões até a 0.4.1 não avisam que o perfil aparece para os outros, então
     // só é salvo o de quem pede.
     if (busca.has('perfil')) {
       // Sem isto a pessoa fica sem amigos, mas continua vendo os jogos.
       await pessoas
-        .salvar(sessao, resumoDe(biblioteca, xbox))
+        .salvar(sessao, resumoDe(biblioteca, contas))
         .catch((erro: unknown) => console.error('salvar perfil', erro));
     }
-    // Versões até a 0.5.1 só conhecem a Steam, então o Xbox vai separado.
-    return { ...biblioteca, perfil: { ...biblioteca.perfil, criador }, xbox };
+    // Versões até a 0.5.1 só conhecem a Steam, e a 0.6.0, também o Xbox. Por isso
+    // cada conta vai separada.
+    return { ...biblioteca, perfil: { ...biblioteca.perfil, criador }, ...contas };
   },
   'GET /desejos': ({ conta, steam }) => lerDesejos(steam, conta),
   'GET /jogos/{id}': ({ conta, id, steam }) => {
@@ -192,6 +209,25 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     return abrir(await xboxDe(conta).detalhes(id));
   },
 
+  'PUT /playstation': async ({ sessao, conta, corpo, pessoas, playstationDe }) => {
+    const nome = (await corpo())?.nome;
+    if (!idOnlineValido(nome)) {
+      throw pedidoInvalido('O ID online tem de 3 a 16 letras, números, hífens ou sublinhados.');
+    }
+    const ligacao = abrir(await playstationDe(conta).ligar(nome, conta));
+    if (await pessoas.encerrada(sessao)) {
+      await playstationDe(conta).desligar();
+      throw semLogin();
+    }
+    return ligacao;
+  },
+  'DELETE /playstation': async ({ conta, playstationDe }) => {
+    await playstationDe(conta).desligar();
+    return {};
+  },
+  'GET /playstation/{id}': async ({ conta, id, playstationDe }) =>
+    abrir(await playstationDe(conta).detalhes(id)),
+
   'GET /amigos': async ({ conta, pessoas }) => (await pessoas.amigos(conta)) ?? falhar(semPerfil),
   'PUT /amigos/{id}': async ({ conta, id, pessoas }) => {
     const pessoa = (await pessoas.adicionar(conta, id)) ?? falhar(pessoaNaoEncontrada);
@@ -214,16 +250,21 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
   },
   'GET /pessoas/{id}': async ({ conta, id, pessoas }) =>
     (await pessoas.pessoa(conta, id)) ?? falhar(pessoaNaoEncontrada),
-  'GET /pessoas/{id}/jogos': async ({ conta, id, steam, pessoas, xboxDe }) => {
+  'GET /pessoas/{id}/jogos': async ({ conta, id, steam, pessoas, xboxDe, playstationDe }) => {
     const origem = (await pessoas.origemDosJogos(conta, id)) ?? falhar(jogosEscondidos);
-    const [jogos, xbox] = await Promise.all([
+    const [jogos, xbox, playstation] = await Promise.all([
       lerJogosDe(steam, origem.steam).catch((erro: unknown) => {
         // A mensagem de sempre ensina a pessoa a abrir o próprio perfil.
         throw erro instanceof ErroDoApp && erro.codigo === 'perfil_privado' ? jogosEscondidos() : erro;
       }),
       xboxDe(origem.steam).guardada(),
+      playstationDe(origem.steam).guardada(),
     ]);
-    return { jogos, xbox: jogosDoXboxDe(xbox, jogos), aMao: jogosAMao(origem.guardado) };
+    return {
+      jogos,
+      ...jogosDasContasDe(jogos, xbox, playstation),
+      aMao: jogosAMao(origem.guardado),
+    };
   },
   'PUT /perfil': async ({ conta, corpo, pessoas }) => {
     const publico = (await corpo())?.publico;
@@ -231,8 +272,8 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     return (await pessoas.publicar(conta, publico)) ? { publico } : falhar(semPerfil);
   },
 
-  'DELETE /perfil': async ({ sessao, conta, pessoas, xboxDe }) => {
-    await xboxDe(conta).desligar();
+  'DELETE /perfil': async ({ sessao, conta, pessoas, xboxDe, playstationDe }) => {
+    await Promise.all([xboxDe(conta).desligar(), playstationDe(conta).desligar()]);
     await pessoas.apagar(sessao);
     return {};
   },
@@ -270,7 +311,7 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     const { dados, ...situacao } = await pessoas.guardado(conta);
     return { dados: JSON.parse(dados ?? 'null'), ...situacao };
   },
-  'PUT /guardado': async ({ conta, criador, busca, corpo, steam, pessoas, xboxDe }) => {
+  'PUT /guardado': async ({ conta, criador, busca, corpo, steam, pessoas, ...pedido }) => {
     const dados = await corpo(LIMITE_DA_COPIA);
     if (!dados) throw pedidoInvalido('Não deu para ler o que o app mandou.');
     // Versões até a 0.4.4 dizem que ninguém mais vê as reviews, então só são
@@ -279,7 +320,8 @@ const ROTAS: Record<string, (pedido: PedidoDaConta) => Promise<unknown>> = {
     const mudaram =
       (await pessoas.guardar(conta, JSON.stringify(dados), paraPublicar)) ?? falhar(semPerfil);
     if (!paraPublicar) return {};
-    await publicar(mudaram, { conta, criador, steam, pessoas, xbox: xboxDe(conta) });
+    const contas = { xbox: pedido.xboxDe(conta), playstation: pedido.playstationDe(conta) };
+    await publicar(mudaram, { conta, criador, steam, pessoas, ...contas });
     return pessoas.situacao(conta);
   },
 };

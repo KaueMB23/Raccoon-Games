@@ -36,6 +36,38 @@ export const xboxDesligado = () =>
 export const semXbox = () =>
   new ErroDoApp(409, 'sem_xbox', 'Ligue sua conta do Xbox de novo no Perfil.');
 
+export const playstationForaDoAr = () =>
+  new ErroDoApp(502, 'playstation_fora_do_ar', 'O PlayStation não respondeu. Tente daqui a pouco.');
+
+/** O limite de consultas da Sony é um para todo mundo que usa o app. */
+export const playstationOcupado = () =>
+  new ErroDoApp(
+    503,
+    'playstation_ocupado',
+    'Muita gente está lendo o PlayStation agora. Tente de novo em uns minutos.',
+  );
+
+/** A conta da PSN que é do app não consegue entrar, ou quem publica não a criou. */
+export const playstationParado = () =>
+  new ErroDoApp(
+    503,
+    'playstation_parado',
+    'A ligação com o PlayStation está parada. Tente outro dia.',
+  );
+
+export const psnNaoEncontrada = () =>
+  new ErroDoApp(404, 'psn_nao_encontrada', 'Ninguém usa esse ID online na PSN. Confira as letras.');
+
+export const historicoFechado = () =>
+  new ErroDoApp(
+    403,
+    'historico_fechado',
+    'Seu histórico de jogos está fechado. Deixe-o visível para qualquer pessoa e tente de novo.',
+  );
+
+export const semPlayStation = () =>
+  new ErroDoApp(409, 'sem_playstation', 'Ligue sua conta do PlayStation de novo no Perfil.');
+
 export const pedidoInvalido = (mensagem: string) => new ErroDoApp(400, 'pedido_invalido', mensagem);
 
 export const naoEncontrado = () =>

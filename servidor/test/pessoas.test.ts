@@ -139,6 +139,7 @@ test('os jogos aparecem para amigos e, no perfil público, para todos', async ()
   assert.deepEqual((await jogos()).dados, {
     jogos: [{ id: 1, nome: 'Jogo', minutos: 1, capa: null, total: 2, ganhas: 1 }],
     xbox: [],
+    playstation: [],
     aMao: [{ nome: 'Órbita', plataformas: ['epic'] }],
   });
   assert.equal(pedidos[0]!.url.searchParams.get('steamid'), '2');
