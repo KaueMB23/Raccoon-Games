@@ -34,6 +34,12 @@ interface Entrada {
   como: 'codigo' | 'renovacao';
 }
 
+/** Como foi a última entrada com o CODIGO_DA_PSN. */
+interface TesteDoCodigo {
+  em: number;
+  vale: boolean;
+}
+
 /** O acesso para fazer as consultas, ou por que não dá para fazê-las agora. */
 export type Reserva = { acesso: string } | { espere: number } | 'parada';
 
@@ -69,17 +75,19 @@ export class ContaDaSony extends DurableObject<Ambiente> {
   /** Para quem cuida do servidor saber se está tudo bem. Não mostra o acesso. */
   async situacao() {
     const entrada = await this.#entrar();
+    const teste = this.ctx.storage.kv.get<TesteDoCodigo>('codigo');
     const usadas = this.#gastos(Date.now()).reduce((soma, { quantas }) => soma + quantas, 0);
     return {
       funcionando: entrada !== null,
       entrou: entrada && { em: new Date(entrada.entrou).toISOString(), com: entrada.como },
       venceEmDias: entrada && Math.floor((entrada.renovacaoVence - Date.now()) / UM_DIA),
+      codigo: teste ? { em: new Date(teste.em).toISOString(), vale: teste.vale } : null,
       problema: this.ctx.storage.kv.get<string>('problema') ?? null,
       consultas: { usadas, limite: LIMITE },
     };
   }
 
-  /** Uma vez por dia, renova a entrada mesmo que ninguém abra o app. */
+  /** Uma vez por dia, entra de novo mesmo que ninguém abra o app. */
   override async alarm(): Promise<void> {
     await this.#entrar({ deNovo: true });
   }
@@ -93,6 +101,11 @@ export class ContaDaSony extends DurableObject<Ambiente> {
     return (this.#entrando ??= this.#entrarDeNovo(guardada).finally(() => (this.#entrando = null)));
   }
 
+  /**
+   * Renovar dá outro acesso, mas a Sony não adia o prazo de uns 10 dias, contado da
+   * entrada com o código. Por isso o código é usado uma vez por dia: o prazo recomeça
+   * e, se ele não valer mais, ainda sobram dias para trocá-lo.
+   */
   async #entrarDeNovo(antes: Entrada | null): Promise<Entrada | null> {
     // Se falhar tudo, tenta outra vez amanhã: o código pode ter sido trocado.
     await this.ctx.storage.setAlarm(Date.now() + UM_DIA);
@@ -109,13 +122,21 @@ export class ContaDaSony extends DurableObject<Ambiente> {
       }
     };
 
-    const entrada =
-      (antes && (await tentar('renovacao', () => exchangeRefreshTokenForAuthTokens(antes.renovacao)))) ||
-      (codigo &&
-        (await tentar('codigo', async () =>
-          exchangeAccessCodeForAuthTokens(await exchangeNpssoForAccessCode(codigo)),
-        ))) ||
-      null;
+    const renovar = async () =>
+      antes && tentar('renovacao', () => exchangeRefreshTokenForAuthTokens(antes.renovacao));
+    const usarCodigo = async () => {
+      if (!codigo) return null;
+      const nova = await tentar('codigo', async () =>
+        exchangeAccessCodeForAuthTokens(await exchangeNpssoForAccessCode(codigo)),
+      );
+      this.ctx.storage.kv.put<TesteDoCodigo>('codigo', { em: Date.now(), vale: nova !== null });
+      return nova;
+    };
+
+    const testado = this.ctx.storage.kv.get<TesteDoCodigo>('codigo')?.em ?? 0;
+    const [primeiro, depois] =
+      Date.now() - testado >= UM_DIA ? [usarCodigo, renovar] : [renovar, usarCodigo];
+    const entrada = (await primeiro()) ?? (await depois());
     if (!codigo) problemas.push('CODIGO_DA_PSN não chegou ao servidor');
     if (problemas.length > 0) {
       console.error('entrar na psn', problemas.join('; '));

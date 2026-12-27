@@ -363,7 +363,7 @@ test('quem fecha o histórico continua com os jogos já lidos', async () => {
   assert.equal((await ler('/biblioteca')).dados.playstation.fechada, false);
 });
 
-test('a conta do app se renova sozinha e volta ao código se precisar', async (t) => {
+test('a conta do app usa o código uma vez por dia e, no resto do tempo, renova', async (t) => {
   t.mock.method(console, 'error', () => {});
   const sony = psn();
   let vez = 1;
@@ -383,19 +383,34 @@ test('a conta do app se renova sozinha e volta ao código se precisar', async (t
   const guardado = JSON.stringify([...contaDaSony.guardado.get('todas')!]);
   assert.ok(!guardado.includes('acesso-1') && !guardado.includes('renovacao-1'));
 
+  mock.timers.tick(2 * 60 * MINUTO);
+  await conta().reservar(1);
+  assert.deepEqual(trocas().slice(1), ['renovacao-1']);
+
   // Um dia sem ninguém abrir o app.
   mock.timers.tick(24 * 60 * MINUTO);
   assert.equal(await contaDaSony.tocar('todas'), true);
-  assert.deepEqual(trocas(), ['v3.abc', 'renovacao-1']);
+  assert.deepEqual(trocas().slice(2), ['v3.abc']);
   assert.ok(contaDaSony.alarmes.get('todas')! > Date.now());
-  assert.deepEqual((await conta().situacao()).entrou, { em: '2026-12-27T12:00:00.000Z', com: 'renovacao' });
+  const { entrou, codigo } = await conta().situacao();
+  assert.deepEqual(entrou, { em: '2026-12-27T14:00:00.000Z', com: 'codigo' });
+  assert.deepEqual(codigo, { em: '2026-12-27T14:00:00.000Z', vale: true });
+
+  // O código venceu. A renovação ainda serve, e o aviso não some na próxima.
+  const certo = sony['/oauth/token'];
+  sony['/oauth/token'] = () => (trocas().at(-1) === 'v3.abc' ? { error: 'invalid_grant' } : certo());
+  for (const horas of [24, 2]) {
+    mock.timers.tick(horas * 60 * MINUTO);
+    const { funcionando, codigo } = await conta().situacao();
+    assert.deepEqual([funcionando, codigo?.vale], [true, false]);
+  }
+  assert.deepEqual(trocas().slice(3), ['v3.abc', 'renovacao-3', 'renovacao-4']);
 
   // A Sony recusa a renovação, e o código ainda vale.
-  const certo = sony['/oauth/token'];
   sony['/oauth/token'] = () => (trocas().at(-1) === 'v3.abc' ? certo() : { error: 'invalid_grant' });
   mock.timers.tick(2 * 60 * MINUTO);
   assert.deepEqual(await conta().reservar(1), { acesso: 'acesso-1' });
-  assert.deepEqual(trocas().slice(2), ['renovacao-2', 'v3.abc']);
+  assert.deepEqual(trocas().slice(6), ['renovacao-5', 'v3.abc']);
 
   // Nem o código vale mais. Não insiste a cada pessoa que abre o app.
   sony['/oauth/token'] = { error: 'invalid_grant' };
