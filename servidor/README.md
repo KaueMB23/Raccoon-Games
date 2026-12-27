@@ -105,11 +105,13 @@ depois. Um jogo sem platina só fica completo com todos.
 `fechada` quer dizer que a pessoa fechou o histórico de jogos, e `parada`, que a conta
 do app não consegue mais entrar. Nos dois casos os jogos já lidos continuam.
 
-A conta do app fica em `src/conta_da_sony.ts`. Ela entra com o `CODIGO_DA_PSN`, renova
-o acesso uma vez por dia e volta ao código se a renovação falhar. Se os dois falharem,
-crie outro código e troque o segredo. `GET /playstation/situacao` mostra quantos dias
-faltam e o último problema. A chave dele fica fora do repositório, que só tem o resumo
-dela em `src/index.ts`.
+A conta do app fica em `src/conta_da_sony.ts`. Ela entra com o `CODIGO_DA_PSN` e, durante
+o dia, renova o acesso. Renovar não adia o prazo que a Sony dá, de uns 10 dias, então uma
+vez por dia ela entra de novo com o código. Se ele for recusado, a renovação ainda serve
+até o prazo acabar, e é esse o tempo para criar outro código e trocar o segredo.
+`GET /playstation/situacao` mostra quantos dias faltam, se o código ainda vale e o último
+problema. A chave dele fica fora do repositório, que só tem o resumo dela em
+`src/index.ts`.
 
 ## Reviews
 
@@ -202,7 +204,7 @@ Nenhum deles entra neste repositório, que é público.
 | `CONTA_DO_CRIADOR` | Opcional. Número da conta Steam (17 dígitos) de quem criou o app, a única que pode destacar a própria review e que cuida das denúncias. Crie como segredo: uma variável comum some na publicação seguinte |
 | `APP_DO_XBOX` | Opcional. Application (client) ID do cadastro na Microsoft. Também como segredo |
 | `SEGREDO_DO_XBOX` | Opcional. O valor (Value) do segredo criado nesse cadastro. Vence em no máximo dois anos: anote a data e troque antes |
-| `CODIGO_DA_PSN` | Opcional. Código `npsso` da conta da PSN que é só do app. Sem ele, ninguém liga o PlayStation. Na primeira vez a Sony disse que o acesso valia 9 dias, e o servidor o renova antes disso |
+| `CODIGO_DA_PSN` | Opcional. Código `npsso` da conta da PSN que é só do app. Sem ele, ninguém liga o PlayStation. Ele também vence, e o servidor o testa uma vez por dia: ver PlayStation, acima |
 
 O cadastro na Microsoft é feito em <https://entra.microsoft.com>, em **App
 registrations > New registration**, só para contas pessoais (*Personal accounts
